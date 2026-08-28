@@ -1,0 +1,17 @@
+# ============================================================
+# AI Clipper — dependensi inti
+# Installer (INSTALL.bat) memasang torch CPU dulu agar ringan,
+# lalu menjalankan: pip install -r requirements.txt
+# ============================================================
+torch>=2.2            # diinstal CPU-only oleh INSTALL.bat (hemat ~2 GB)
+openai-whisper        # transkripsi lokal (model diunduh otomatis saat pertama kali)
+yt-dlp                # unduh video YouTube
+moviepy>=2.0          # rendering klip (ffmpeg otomatis via imageio-ffmpeg)
+pillow                # rendering teks/thumbnail
+numpy                 # komputasi frame
+playwright            # otomasi browser untuk upload (log in sekali via BUKA_LOGIN_SOSMED.bat)
+litellm               # AI fallback (Groq / OpenAI / OpenRouter)
+python-dotenv         # baca API key dari .env
+openai                # pustaka pendukung litellm
+flask                 # web dashboard
+flask-socketio        # web dashboard real-time logging
