@@ -29,19 +29,17 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-# Konfigurasi Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler("automation_run.log", encoding="utf-8")
-    ]
-)
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 AUTOMATION_DIR = os.path.join(BASE_DIR, "automasi")
 HISTORY_FILE = os.path.join(BASE_DIR, "upload_history.json")
+LOG_FILE = os.path.join(BASE_DIR, "automation_run.log")
+
+# Konfigurasi Logging (pakai path absolut agar FileHandler tidak memicu ResourceWarning)
+_log_handler = logging.FileHandler(LOG_FILE, mode="a", encoding="utf-8")
+_log_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s"))
+logging.root.setLevel(logging.INFO)
+logging.root.addHandler(_log_handler)
+logging.root.addHandler(logging.StreamHandler(sys.stdout))
 DONE_DIR = os.path.join(AUTOMATION_DIR, "done")
 
 # =====================================================================

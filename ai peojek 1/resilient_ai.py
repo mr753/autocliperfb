@@ -138,7 +138,7 @@ def _local_knowledge_reply(prompt):
             "- KLIP_UPLOAD_FB.bat : Klip tanpa upload\n"
             "- UPLOAD_PILIH_TUJUAN.bat : Upload manual pilih tujuan\n"
             "- BUKA_LOGIN_SOSMED.bat : Login/refresh sesi sosmed\n"
-            "- WEB_UI.bat : Dashboard web"
+            "- TELEGRAM_BOT.bat : Bot notifikasi + AI chatbot"
         )
 
     if any(w in q for w in ("upload gagal", "upload failed", "error upload", "gagal")):

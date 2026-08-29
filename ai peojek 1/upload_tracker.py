@@ -54,6 +54,12 @@ def _save(platforms):
         os.replace(tmp, PLATFORM_FILE)
     except Exception as e:
         print(f"[upload_tracker] Gagal menyimpan catatan platform: {e}")
+        # Bersihkan file temp yang mungkin tertinggal
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
 
 
 def part_key(video_id, part_number):

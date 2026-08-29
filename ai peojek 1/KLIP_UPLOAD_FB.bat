@@ -12,7 +12,7 @@ if not exist ".venv\Scripts\python.exe" (
 
 echo.
 echo ============================================================
-echo   KLIP BATCH FB/IG - Video Penuh Dipotong per Part ^(120 detik^)
+echo   KLIP BATCH FB - Video Penuh Dipotong per Part ^(800 detik default^)
 echo   Sumber video ditulis di bawah frame ^(aman hak cipta^)
 echo   Upload otomatis ke Facebook satu per satu
 echo ============================================================

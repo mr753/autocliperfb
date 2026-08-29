@@ -126,7 +126,7 @@ def chat_with_ai(user_message):
     system_prompt = (
         "Kamu adalah asisten admin untuk program AI Clipper. "
         "Program ini adalah tools untuk memotong video YouTube secara otomatis "
-        "menggunakan AI dan mengunggahnya ke Facebook Reels & Instagram Reels.\n\n"
+        "menggunakan AI dan mengunggahnya ke Facebook Reels.\n\n"
         "Tugas kamu:\n"
         "- Menjawab pertanyaan pengguna tentang program ini\n"
         "- Membantu troubleshooting masalah\n"

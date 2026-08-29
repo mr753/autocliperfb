@@ -23,19 +23,21 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-# Konfigurasi Logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler("automation_run.log", encoding="utf-8")
-    ]
-)
-logger = logging.getLogger(__name__)
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROFILES_DIR = os.path.join(BASE_DIR, "browser_profiles")
+LOG_FILE = os.path.join(BASE_DIR, "automation_run.log")
+
+# Konfigurasi Logging (pakai handler eksplisit agar tidak ada ResourceWarning)
+if not logging.root.handlers:
+    _log_fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+    _stream_h = logging.StreamHandler(sys.stdout)
+    _stream_h.setFormatter(_log_fmt)
+    _file_h = logging.FileHandler(LOG_FILE, mode="a", encoding="utf-8")
+    _file_h.setFormatter(_log_fmt)
+    logging.root.setLevel(logging.INFO)
+    logging.root.addHandler(_stream_h)
+    logging.root.addHandler(_file_h)
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Konstanta & helper Meta Business Suite (Reels Composer)

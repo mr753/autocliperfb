@@ -57,7 +57,7 @@ def build_title_and_desc(filename):
 def choose_destination():
     """Menu pilihan tujuan upload (Meta saja). Mengembalikan daftar target, atau None bila batal."""
     print("\n" + "=" * 55)
-    print("   PILIH TUJUAN UPLOAD (META: FB & IG)")
+    print("   PILIH TUJUAN UPLOAD (FACEBOOK)")
     print("=" * 55)
     for key, (label, _) in MENU_TUJUAN.items():
         print(f"  {key}. {label}")

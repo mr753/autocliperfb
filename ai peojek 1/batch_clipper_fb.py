@@ -64,7 +64,7 @@ AUTOMASI_DIR = os.path.join(BASE_DIR, "automasi")
 
 DURASI_PART_DEFAULT = 800  # detik per part (13:20 menit — optimal untuk Facebook Reels)
 JEDA_ANTAR_UPLOAD = 20     # detik antara satu upload dengan berikutnya
-DURASI_MIN_SPLIT = 1250    # detik (20 menit 50 detik) — jika video KURANG dari ini, upload FULL tanpa split
+DURASI_MIN_SPLIT = 170     # detik (2 menit 50 detik) — jika video KURANG dari ini, upload FULL tanpa split
 CANVAS_W, CANVAS_H = 1080, 1920  # kanvas vertikal
 AREA_VIDEO_MAKS_H = 1480         # tinggi maks area video (sisakan atas/bawah utk teks)
 
@@ -576,8 +576,8 @@ def main():
         total_duration = v.duration
 
     # LOGIKA SPLITTING BARU:
-    # - Jika durasi video < 20 menit 50 detik (1250 detik) → upload FULL (1 part, tanpa split)
-    # - Jika durasi video >= 20 menit 50 detik → split menjadi part-part
+    # - Jika durasi video < 2 menit 50 detik (170 detik) → upload FULL (1 part, tanpa split)
+    # - Jika durasi video >= 2 menit 50 detik → split menjadi part-part
     upload_full_video = total_duration < DURASI_MIN_SPLIT
 
     if upload_full_video:
