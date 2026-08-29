@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Clipper Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg: #0f1117;
+            --bg2: #1a1d27;
+            --bg3: #242736;
+            --border: #2d3148;
+            --text: #e4e6f0;
+            --text2: #8b8fa8;
+            --accent: #6c5ce7;
+            --accent2: #a29bfe;
+            --green: #00b894;
+            --green2: #55efc4;
+            --red: #e17055;
+            --red2: #fab1a0;
+            --yellow: #fdcb6e;
+            --blue: #74b9ff;
+            --orange: #e17055;
+            --pink: #fd79a8;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--bg2), var(--bg3));
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent2), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header .status-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: var(--green);
+            display: inline-block;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        
+        /* Layout */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .full-width { grid-column: 1 / -1; }
+        
+        /* Cards */
+        .card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        
+        .card-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg3);
+        }
+        
+        .card-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text2);
+        }
+        
+        .card-body { padding: 18px; }
+        
+        /* Buttons */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn:hover { transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent2); }
+        
+        .btn-success { background: var(--green); color: white; }
+        .btn-success:hover { background: var(--green2); color: var(--bg); }
+        
+        .btn-danger { background: var(--red); color: white; }
+        .btn-danger:hover { background: var(--red2); color: var(--bg); }
+        
+        .btn-warning { background: var(--yellow); color: var(--bg); }
+        .btn-warning:hover { background: #ffeaa7; }
+        
+        .btn-info { background: var(--blue); color: var(--bg); }
+        .btn-info:hover { background: #a4d4ff; }
+        
+        .btn-sm { padding: 6px 14px; font-size: 12px; }
+        .btn-block { width: 100%; justify-content: center; }
+        
+        /* Input */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        
+        input[type="text"], input[type="number"], select {
+            flex: 1;
+            padding: 10px 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        
+        input:focus, select:focus { border-color: var(--accent); }
+        
+        label {
+            font-size: 12px;
+            color: var(--text2);
+            margin-bottom: 4px;
+            display: block;
+        }
+        
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+        }
+        
+        th {
+            color: var(--text2);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: var(--bg3); }
+        
+        /* Badges */
+        .badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .badge-green { background: rgba(0,184,148,0.15); color: var(--green); }
+        .badge-red { background: rgba(225,112,85,0.15); color: var(--red); }
+        .badge-yellow { background: rgba(253,203,110,0.15); color: var(--yellow); }
+        .badge-blue { background: rgba(116,185,255,0.15); color: var(--blue); }
+        .badge-gray { background: rgba(139,143,168,0.15); color: var(--text2); }
+        
+        /* Progress bar */
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--bg);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+        
+        .progress-bar .fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        
+        .fill-green { background: linear-gradient(90deg, var(--green), var(--green2)); }
+        .fill-accent { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+        .fill-red { background: linear-gradient(90deg, var(--red), var(--red2)); }
+        
+        /* Log console */
+        .log-console {
+            background: #0a0c10;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            max-height: 400px;
+            overflow-y: auto;
+            color: var(--text2);
+        }
+        
+        .log-console .log-line { white-space: pre-wrap; word-break: break-all; }
+        .log-console .log-line.info { color: var(--blue); }
+        .log-console .log-line.warning { color: var(--yellow); }
+        .log-console .log-line.error { color: var(--red); }
+        .log-console .log-line.success { color: var(--green2); }
+        
+        /* Stat cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .stat-card .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent2), var(--blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .stat-card .stat-label {
+            font-size: 11px;
+            color: var(--text2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 4px;
+        }
+        
+        /* Action grid */
+        .action-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        .action-btn {
+            padding: 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        
+        .action-btn:hover {
+            border-color: var(--accent);
+            background: var(--bg3);
+            transform: translateY(-2px);
+        }
+        
+        .action-btn .icon { font-size: 24px; margin-bottom: 6px; }
+        .action-btn .label { font-size: 12px; font-weight: 600; color: var(--text); }
+        .action-btn .desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+        
+        /* Login status */
+        .login-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: var(--bg);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .login-item .name { font-size: 13px; font-weight: 600; }
+        
+        /* Toast notification */
+        .toast-container {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .toast {
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            animation: slideIn 0.3s ease;
+            max-width: 350px;
+        }
+        
+        .toast-success { background: var(--green); color: white; }
+        .toast-error { background: var(--red); color: white; }
+        .toast-info { background: var(--blue); color: var(--bg); }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 2px;
+            background: var(--bg);
+            padding: 4px;
+            border-radius: 10px;
+            margin-bottom: 16px;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 8px 16px;
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .tab:hover { color: var(--text); }
+        .tab.active { background: var(--accent); color: white; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text2); }
+        
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .action-grid { grid-template-columns: 1fr; }
+        }
+        
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 30px;
+            color: var(--text2);
+        }
+        .empty-state .icon { font-size: 40px; margin-bottom: 10px; }
+        
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <h1>AI Clipper Dashboard</h1>
+        <div style="display:flex;align-items:center;gap:16px;">
+            <span id="env-status" style="font-size:12px;color:var(--text2)"></span>
+            <span style="font-size:12px;color:var(--text2)">
+                <span class="status-dot"></span>Online
+            </span>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Stats Overview -->
+        <div class="full-width">
+            <div class="stats-grid" id="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-projects">0</div>
+                    <div class="stat-label">Proyek</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-parts-done">0</div>
+                    <div class="stat-label">Part Terupload</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-parts-pending">0</div>
+                    <div class="stat-label">Part Tersisa</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-disk">0 MB</div>
+                    <div class="stat-label">Storage</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Daemon Status Banner -->
+        <div class="full-width">
+            <div class="card" id="daemon-banner">
+                <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:12px">
+                        <div id="daemon-indicator" style="width:12px;height:12px;border-radius:50%;background:var(--text2)"></div>
+                        <div>
+                            <div style="font-size:14px;font-weight:600" id="daemon-state-text">Daemon: Tidak Aktif</div>
+                            <div style="font-size:11px;color:var(--text2)" id="daemon-detail-text"></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px">
+                        <button class="btn btn-sm btn-success" onclick="startDaemon()" id="btn-daemon-start">
+                            ▶ Start Daemon (Auto-Resume)
+                        </button>
+                        <button class="btn btn-sm btn-danger" onclick="stopDaemon()" id="btn-daemon-stop" style="display:none">
+                            ⏹ Stop Daemon
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Left Column -->
+        <div>
+            <!-- Quick Actions -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header">
+                    <h2>Tindakan Cepat</h2>
+                </div>
+                <div class="card-body">
+                    <div class="action-grid">
+                        <div class="action-btn" onclick="showTab('klip')">
+                            <div class="icon">✂️</div>
+                            <div class="label">Klip Video</div>
+                            <div class="desc">Potong video YouTube jadi part-part</div>
+                        </div>
+                        <div class="action-btn" onclick="showTab('upload')">
+                            <div class="icon">📤</div>
+                            <div class="label">Upload</div>
+                            <div class="desc">Upload semua part ke FB & IG</div>
+                        </div>
+                        <div class="action-btn" onclick="showTab('login')">
+                            <div class="icon">🔐</div>
+                            <div class="label">Login Sosmed</div>
+                            <div class="desc">Login Facebook & Instagram</div>
+                        </div>
+                        <div class="action-btn" onclick="showTab('monitor')">
+                            <div class="icon">📊</div>
+                            <div class="label">Monitor</div>
+                            <div class="desc">Lihat progres & log real-time</div>
+                        </div>
+                        <div class="action-btn" onclick="showTab('files')">
+                            <div class="icon">📁</div>
+                            <div class="label">File Manager</div>
+                            <div class="desc">Lihat file di semua folder</div>
+                        </div>
+                        <div class="action-btn" onclick="showTab('tools')">
+                            <div class="icon">🛠️</div>
+                            <div class="label">Tools</div>
+                            <div class="desc">Bersihkan, cek instalasi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Contents -->
+            <!-- Klip Tab -->
+            <div class="card tab-content active" id="tab-klip">
+                <div class="card-header">
+                    <h2>✂️ Klip Video YouTube</h2>
+                </div>
+                <div class="card-body">
+                    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">
+                        Masukkan link YouTube. Video < 20:50 menit diupload FULL. Video lebih panjang dipotong otomatis per 13:20 menit lalu langsung diupload ke Facebook Reels.
+                    </p>
+                    <label>Link YouTube</label>
+                    <input type="text" id="yt-url" placeholder="https://www.youtube.com/watch?v=..." style="margin-bottom:10px">
+                    <label>Durasi Part (detik)</label>
+                    <input type="number" id="yt-duration" value="800" min="30" max="3600" style="margin-bottom:14px">
+                    <button class="btn btn-primary btn-block" onclick="startClip()" id="btn-clip">
+                        ✂️ Mulai Klip & Upload
+                    </button>
+                    <div id="clip-status" style="margin-top:12px;font-size:13px"></div>
+                </div>
+            </div>
+
+            <!-- Upload Tab -->
+            <div class="card tab-content" id="tab-upload">
+                <div class="card-header">
+                    <h2>📤 Upload ke FB & IG</h2>
+                </div>
+                <div class="card-body">
+                    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">
+                        Upload semua part yang ada di folder <code>automasi/</code> ke Facebook & Instagram.
+                        File yang sudah pernah di-upload tidak akan diulang.
+                    </p>
+                    <div style="display:flex;gap:10px;margin-bottom:14px">
+                        <button class="btn btn-success" onclick="startUpload()" id="btn-upload" style="flex:1">
+                            🚀 Upload Otomatis (FB + IG)
+                        </button>
+                    </div>
+                    <div id="upload-queue" style="margin-top:10px"></div>
+                    <div id="upload-status" style="margin-top:12px;font-size:13px"></div>
+                </div>
+            </div>
+
+            <!-- Login Tab -->
+            <div class="card tab-content" id="tab-login">
+                <div class="card-header">
+                    <h2>🔐 Login Sosial Media</h2>
+                </div>
+                <div class="card-body">
+                    <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">
+                        Buka browser untuk login Facebook/Instagram. Selesai login di browser, 
+                        tekan ENTER di terminal untuk menyimpan sesi.
+                    </p>
+                    <div id="login-status-cards" style="margin-bottom:14px"></div>
+                    <div style="display:flex;gap:10px">
+                        <button class="btn btn-info" onclick="startLogin('facebook')" style="flex:1">
+                            📘 Login Facebook
+                        </button>
+                        <button class="btn btn-info" onclick="startLogin('instagram')" style="flex:1">
+                            📸 Login Instagram
+                        </button>
+                    </div>
+                    <button class="btn btn-warning btn-block" onclick="killBrowsers()" style="margin-top:10px">
+                        🧹 Tutup Browser Automasi
+                    </button>
+                    <div id="login-status" style="margin-top:12px;font-size:13px"></div>
+                </div>
+            </div>
+
+            <!-- Monitor Tab -->
+            <div class="card tab-content" id="tab-monitor">
+                <div class="card-header">
+                    <h2>📊 Monitor Progres & Log</h2>
+                </div>
+                <div class="card-body">
+                    <div class="tabs">
+                        <div class="tab active" onclick="switchMonitorTab('activity')">⚡ Aktivitas</div>
+                        <div class="tab" onclick="switchMonitorTab('log')">Log</div>
+                        <div class="tab" onclick="switchMonitorTab('processes')">Proses</div>
+                    </div>
+                    
+                    <div class="tab-content active" id="mtab-activity">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                            <span style="font-size:12px;color:var(--text2)">Apa yang sedang terjadi</span>
+                            <button class="btn btn-sm btn-primary" onclick="refreshActivity()">Refresh</button>
+                        </div>
+                        <div id="activity-feed">
+                            <div class="empty-state"><div class="icon">⚡</div>Memuat aktivitas...</div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="mtab-log">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                            <span style="font-size:12px;color:var(--text2)">Live dari automation_run.log</span>
+                            <button class="btn btn-sm btn-primary" onclick="refreshLogs()">Refresh</button>
+                        </div>
+                        <div class="log-console" id="log-console">
+                            <div class="empty-state"><div class="icon">📋</div>Menunggu log...</div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="mtab-processes">
+                        <div id="process-list">
+                            <div class="empty-state"><div class="icon">🔄</div>Tidak ada proses aktif</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Files Tab -->
+            <div class="card tab-content" id="tab-files">
+                <div class="card-header">
+                    <h2>📁 File Manager</h2>
+                </div>
+                <div class="card-body">
+                    <div class="tabs">
+                        <div class="tab active" onclick="switchFileTab('automasi')">Automasi</div>
+                        <div class="tab" onclick="switchFileTab('done')">Done</div>
+                        <div class="tab" onclick="switchFileTab('downloads')">Downloads</div>
+                    </div>
+                    
+                    <div class="tab-content active" id="ftab-automasi">
+                        <div id="file-list-automasi"></div>
+                    </div>
+                    <div class="tab-content" id="ftab-done">
+                        <div id="file-list-done"></div>
+                    </div>
+                    <div class="tab-content" id="ftab-downloads">
+                        <div id="file-list-downloads"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tools Tab -->
+            <div class="card tab-content" id="tab-tools">
+                <div class="card-header">
+                    <h2>🛠️ Tools & Pembersihan</h2>
+                </div>
+                <div class="card-body">
+                    <div class="action-grid">
+                        <div class="action-btn" onclick="runSessionCheck()">
+                            <div class="icon">🔐</div>
+                            <div class="label">Cek Sesi Login</div>
+                            <div class="desc">Validasi sesi FB/IG aktif</div>
+                        </div>
+                        <div class="action-btn" onclick="runCheckInstall()">
+                            <div class="icon">🔍</div>
+                            <div class="label">Cek Instalasi</div>
+                            <div class="desc">Periksa semua komponen</div>
+                        </div>
+                        <div class="action-btn" onclick="runAutoCleanup()">
+                            <div class="icon">🧹</div>
+                            <div class="label">Auto Cleanup</div>
+                            <div class="desc">Hapus .part lama, debug lama</div>
+                        </div>
+                        <div class="action-btn" onclick="killBrowsers()">
+                            <div class="icon">💀</div>
+                            <div class="label">Force Close Browser</div>
+                            <div class="desc">Tutup semua browser automasi</div>
+                        </div>
+                    </div>
+                    <div id="session-status-card" style="margin-top:14px"></div>
+                    <div id="tools-output" style="margin-top:14px"></div>
+                    <div id="tools-output" style="margin-top:14px"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div>
+            <!-- Project Progress -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header">
+                    <h2>📋 Progres Proyek</h2>
+                    <button class="btn btn-sm btn-primary" onclick="refreshDashboard()">Refresh</button>
+                </div>
+                <div class="card-body" id="project-list">
+                    <div class="empty-state"><div class="icon">📊</div>Memuat data...</div>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header">
+                    <h2>📈 Statistik Sesi</h2>
+                    <button class="btn btn-sm btn-primary" onclick="refreshStats()">Refresh</button>
+                </div>
+                <div class="card-body" id="stats-panel">
+                    <div class="empty-state"><div class="icon">📈</div>Memuat statistik...</div>
+                </div>
+            </div>
+
+            <!-- Screenshots -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>📸 Screenshot Debug</h2>
+                    <button class="btn btn-sm btn-primary" onclick="refreshScreenshots()">Refresh</button>
+                </div>
+                <div class="card-body" id="screenshots-panel">
+                    <div class="empty-state"><div class="icon">📸</div>Memuat screenshot...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+    // ---------------------------------------------------------------------------
+    // State
+    // ---------------------------------------------------------------------------
+    let dashboardData = null;
+    const socket = io();
+    let logLines = [];
+    const MAX_LOG_LINES = 300;
+
+    // ---------------------------------------------------------------------------
+    // Toast
+    // ---------------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 4000);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Tabs
+    // ---------------------------------------------------------------------------
+    function showTab(name) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        const el = document.getElementById('tab-' + name);
+        if (el) el.classList.add('active');
+    }
+
+    function switchMonitorTab(name) {
+        document.querySelectorAll('#tab-monitor .tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('#tab-monitor .tab').forEach(el => el.classList.remove('active'));
+        const el = document.getElementById('mtab-' + name);
+        if (el) el.classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    function switchFileTab(name) {
+        document.querySelectorAll('#tab-files .tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('#tab-files .tab').forEach(el => el.classList.remove('active'));
+        const el = document.getElementById('ftab-' + name);
+        if (el) el.classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    // ---------------------------------------------------------------------------
+    // API helpers
+    // ---------------------------------------------------------------------------
+    async function api(url, method = 'GET', body = null) {
+        const opts = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        return res.json();
+    }
+
+    // ---------------------------------------------------------------------------
+    // Dashboard
+    // ---------------------------------------------------------------------------
+    async function refreshDashboard() {
+        try {
+            const data = await api('/api/dashboard');
+            if (!data.ok) return;
+            dashboardData = data;
+            renderStats(data);
+            renderProjects(data.projects);
+            renderLoginStatus(data.login_status);
+            renderUploadQueue(data.automasi_files);
+            renderFileLists(data);
+            renderEnvStatus(data.env_status);
+        } catch (e) {
+            console.error('Dashboard refresh failed:', e);
+        }
+    }
+
+    function renderStats(data) {
+        const projects = data.projects || [];
+        const totalParts = projects.reduce((s, p) => s + p.expected_parts, 0);
+        const doneParts = projects.reduce((s, p) => s + p.uploaded_count, 0);
+        const pendingParts = totalParts - doneParts;
+        
+        document.getElementById('stat-projects').textContent = projects.length;
+        document.getElementById('stat-parts-done').textContent = doneParts;
+        document.getElementById('stat-parts-pending').textContent = Math.max(0, pendingParts);
+        
+        const disk = data.disk_usage || {};
+        const totalDisk = Object.values(disk).reduce((s, d) => s + (d.size_bytes || 0), 0);
+        document.getElementById('stat-disk').textContent = 
+            totalDisk > 1024*1024*1024 ? (totalDisk/1024/1024/1024).toFixed(1) + ' GB' :
+            totalDisk > 1024*1024 ? (totalDisk/1024/1024).toFixed(0) + ' MB' : '0 MB';
+    }
+
+    function renderProjects(projects) {
+        const el = document.getElementById('project-list');
+        if (!projects || projects.length === 0) {
+            el.innerHTML = '<div class="empty-state"><div class="icon">📊</div>Belum ada proyek</div>';
+            return;
+        }
+        
+        let html = '';
+        for (const p of projects) {
+            const pct = p.expected_parts > 0 ? Math.round(p.uploaded_count / p.expected_parts * 100) : 0;
+            const statusBadge = p.is_complete ? 
+                '<span class="badge badge-green">SELESAI</span>' : 
+                `<span class="badge badge-yellow">${p.uploaded_count}/${p.expected_parts}</span>`;
+            
+            const fb = p.per_platform.facebook || { done: 0, total: 0 };
+            const ig = p.per_platform.instagram || { done: 0, total: 0 };
+            
+            html += `
+            <div style="background:var(--bg);border-radius:10px;padding:14px;margin-bottom:10px;border:1px solid var(--border)">
+                <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
+                    <div style="flex:1;min-width:0">
+                        <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${p.title}">
+                            ${escapeHtml(p.title)}
+                        </div>
+                        <div style="font-size:11px;color:var(--text2);margin-top:2px">${p.video_id}</div>
+                    </div>
+                    ${statusBadge}
+                </div>
+                <div class="progress-bar">
+                    <div class="fill ${pct === 100 ? 'fill-green' : 'fill-accent'}" style="width:${pct}%"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--text2)">
+                    <span>FB: ${fb.done}/${fb.total}</span>
+                    <span>IG: ${ig.done}/${ig.total}</span>
+                    <span>${pct}%</span>
+                </div>
+                ${p.remaining_files.length > 0 ? 
+                    `<div style="margin-top:6px;font-size:11px;color:var(--yellow)">⏳ ${p.remaining_files.length} file menunggu upload</div>` : ''}
+                ${p.url ? 
+                    `<div style="margin-top:6px"><a href="${escapeHtml(p.url)}" target="_blank" style="font-size:11px;color:var(--blue);text-decoration:none">🔗 Buka YouTube</a></div>` : ''}
+            </div>`;
+        }
+        el.innerHTML = html;
+    }
+
+    function renderLoginStatus(status) {
+        const el = document.getElementById('login-status-cards');
+        if (!status) { el.innerHTML = ''; return; }
+        
+        let html = '';
+        for (const [name, info] of Object.entries(status)) {
+            const icon = info.has_cookies ? '🟢' : (info.exists ? '🟡' : '🔴');
+            const label = info.has_cookies ? 'Sesi Aktif' : (info.exists ? 'Profil Ada (Perlu Login)' : 'Belum Ada Profil');
+            html += `
+            <div class="login-item">
+                <span class="name">${name}</span>
+                <span style="font-size:12px;color:var(--text2)">${icon} ${label}</span>
+            </div>`;
+        }
+        el.innerHTML = html;
+    }
+
+    function renderUploadQueue(files) {
+        const el = document.getElementById('upload-queue');
+        if (!files || files.length === 0) {
+            el.innerHTML = '<div style="font-size:13px;color:var(--text2);text-align:center;padding:16px">Tidak ada file di folder automasi</div>';
+            return;
+        }
+        
+        let html = '<table><tr><th>File</th><th>Ukuran</th><th>Part</th><th>Status</th></tr>';
+        for (const f of files.slice(0, 20)) {
+            const badge = f.already_uploaded ? 
+                '<span class="badge badge-green">Uploaded</span>' :
+                '<span class="badge badge-yellow">Menunggu</span>';
+            html += `<tr>
+                <td style="font-size:12px;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</td>
+                <td>${f.size_mb} MB</td>
+                <td>${f.part}</td>
+                <td>${badge}</td>
+            </tr>`;
+        }
+        html += '</table>';
+        if (files.length > 20) {
+            html += `<div style="font-size:12px;color:var(--text2);text-align:center;margin-top:8px">... dan ${files.length - 20} file lainnya</div>`;
+        }
+        el.innerHTML = html;
+    }
+
+    function renderFileLists(data) {
+        renderFileList('file-list-automasi', data.automasi_files || []);
+        renderFileList('file-list-done', data.done_files || []);
+        renderFileList('file-list-downloads', data.download_files || []);
+    }
+
+    function renderFileList(elId, files) {
+        const el = document.getElementById(elId);
+        if (!files || files.length === 0) {
+            el.innerHTML = '<div class="empty-state"><div class="icon">📂</div>Folder kosong</div>';
+            return;
+        }
+        let html = '<table><tr><th>Nama File</th><th>Ukuran</th></tr>';
+        for (const f of files.slice(0, 30)) {
+            html += `<tr>
+                <td style="font-size:12px;max-width:350px;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</td>
+                <td>${f.size_mb} MB</td>
+            </tr>`;
+        }
+        html += '</table>';
+        if (files.length > 30) {
+            html += `<div style="font-size:12px;color:var(--text2);text-align:center;margin-top:8px">... dan ${files.length - 30} file lainnya</div>`;
+        }
+        el.innerHTML = html;
+    }
+
+    function renderEnvStatus(status) {
+        const el = document.getElementById('env-status');
+        if (status && status.exists && status.keys.length > 0) {
+            el.innerHTML = '🔑 API Key: ' + status.keys.join(', ');
+        } else {
+            el.innerHTML = '⚠️ .env belum diisi';
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Actions
+    // ---------------------------------------------------------------------------
+    async function startClip() {
+        const url = document.getElementById('yt-url').value.trim();
+        const duration = document.getElementById('yt-duration').value || 800;
+        if (!url) {
+            showToast('Masukkan link YouTube!', 'error');
+            return;
+        }
+        
+        const btn = document.getElementById('btn-clip');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Memproses...';
+        
+        try {
+            const res = await api('/api/action/clip', 'POST', { url, duration });
+            if (res.ok) {
+                showToast(res.message, 'success');
+                document.getElementById('clip-status').innerHTML = 
+                    `<span style="color:var(--green)">✅ Proses dimulai (PID: ${res.pid}) — lihat tab Monitor untuk log real-time</span>`;
+                document.getElementById('yt-url').value = '';
+                // Switch to monitor tab
+                showTab('monitor');
+                setTimeout(refreshLogs, 2000);
+            } else {
+                showToast(res.error, 'error');
+            }
+        } catch (e) {
+            showToast('Gagal menghubungi server: ' + e.message, 'error');
+        }
+        
+        btn.disabled = false;
+        btn.innerHTML = '✂️ Mulai Klip & Upload';
+    }
+
+    async function startUpload() {
+        const btn = document.getElementById('btn-upload');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Memulai...';
+        
+        try {
+            const res = await api('/api/action/upload', 'POST');
+            if (res.ok) {
+                showToast(res.message, 'success');
+                document.getElementById('upload-status').innerHTML = 
+                    `<span style="color:var(--green)">✅ Upload dimulai (PID: ${res.pid})</span>`;
+                showTab('monitor');
+                setTimeout(refreshLogs, 2000);
+            } else {
+                showToast(res.error, 'error');
+            }
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+        
+        btn.disabled = false;
+        btn.innerHTML = '🚀 Upload Otomatis (FB + IG)';
+    }
+
+    async function startLogin(platform) {
+        const btn = event.target;
+        btn.disabled = true;
+        
+        try {
+            const res = await api('/api/action/login', 'POST', { platform });
+            if (res.ok) {
+                showToast(res.message, 'success');
+                document.getElementById('login-status').innerHTML = 
+                    `<span style="color:var(--blue)">ℹ️ Browser ${platform} dibuka — selesaikan login di browser, lalu tekan ENTER di terminal</span>`;
+            } else {
+                showToast(res.error, 'error');
+            }
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+        
+        btn.disabled = false;
+    }
+
+    async function killBrowsers() {
+        try {
+            const res = await api('/api/action/kill-browsers', 'POST');
+            showToast(res.message, res.ok ? 'success' : 'error');
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+    }
+
+    async function runCheckInstall() {
+        const el = document.getElementById('tools-output');
+        el.innerHTML = '<div style="text-align:center;padding:16px"><span class="spinner"></span> Memeriksa...</div>';
+        
+        try {
+            const res = await api('/api/action/check-install', 'POST');
+            if (res.ok) {
+                showToast(res.message, 'info');
+                // Poll for results
+                pollProcessOutput(res.pid, el);
+            } else {
+                el.innerHTML = `<div style="color:var(--red)">${res.error}</div>`;
+            }
+        } catch (e) {
+            el.innerHTML = `<div style="color:var(--red)">Gagal: ${e.message}</div>`;
+        }
+    }
+
+    async function runCleanPreview() {
+        const el = document.getElementById('tools-output');
+        el.innerHTML = '<div style="text-align:center;padding:16px"><span class="spinner"></span> Menganalisis...</div>';
+        
+        try {
+            const res = await api('/api/action/clean-preview', 'POST');
+            if (res.ok) {
+                showToast(res.message, 'info');
+                pollProcessOutput(res.pid, el);
+            } else {
+                el.innerHTML = `<div style="color:var(--red)">${res.error}</div>`;
+            }
+        } catch (e) {
+            el.innerHTML = `<div style="color:var(--red)">Gagal: ${e.message}</div>`;
+        }
+    }
+
+    function confirmClean() {
+        if (confirm('Hapus semua sampah? (file .part, cache, debug, __pycache__)')) {
+            runCleanExecute();
+        }
+    }
+
+    async function runCleanExecute() {
+        const el = document.getElementById('tools-output');
+        el.innerHTML = '<div style="text-align:center;padding:16px"><span class="spinner"></span> Membersihkan...</div>';
+        
+        try {
+            const res = await api('/api/action/clean-execute', 'POST');
+            if (res.ok) {
+                showToast(res.message, 'info');
+                pollProcessOutput(res.pid, el);
+            } else {
+                el.innerHTML = `<div style="color:var(--red)">${res.error}</div>`;
+            }
+        } catch (e) {
+            el.innerHTML = `<div style="color:var(--red)">Gagal: ${e.message}</div>`;
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Process polling
+    // ---------------------------------------------------------------------------
+    async function pollProcessOutput(pid, el) {
+        const interval = setInterval(async () => {
+            try {
+                const res = await api(`/api/process/${pid}`);
+                if (res.logs && res.logs.length > 0) {
+                    const formatted = res.logs.map(l => {
+                        if (l.includes('[ERROR]') || l.includes('GAGAL')) return `<div class="error">${escapeHtml(l)}</div>`;
+                        if (l.includes('[WARN]')) return `<div class="warning">${escapeHtml(l)}</div>`;
+                        if (l.includes('[OK]') || l.includes('BERHASIL') || l.includes('SUKSES')) return `<div class="success">${escapeHtml(l)}</div>`;
+                        return `<div>${escapeHtml(l)}</div>`;
+                    }).join('');
+                    el.innerHTML = `<div class="log-console" style="max-height:300px">${formatted}</div>`;
+                    el.querySelector('.log-console').scrollTop = 999999;
+                }
+                if (!res.running) {
+                    clearInterval(interval);
+                    if (res.logs && res.logs.length > 0) {
+                        showToast('Proses selesai', 'success');
+                    }
+                    refreshDashboard();
+                }
+            } catch (e) {
+                clearInterval(interval);
+            }
+        }, 1500);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Logs
+    // ---------------------------------------------------------------------------
+    async function refreshLogs() {
+        try {
+            const res = await api('/api/logs?lines=100');
+            if (res.ok && res.logs) {
+                renderLogs(res.logs);
+            }
+        } catch (e) {
+            console.error('Failed to load logs:', e);
+        }
+    }
+
+    function renderLogs(lines) {
+        const el = document.getElementById('log-console');
+        if (!lines || lines.length === 0) {
+            el.innerHTML = '<div class="empty-state"><div class="icon">📋</div>Belum ada log</div>';
+            return;
+        }
+        
+        el.innerHTML = lines.map(l => {
+            let cls = 'log-line';
+            if (l.includes('[ERROR]') || l.includes('GAGAL')) cls += ' error';
+            else if (l.includes('[WARNING]')) cls += ' warning';
+            else if (l.includes('[OK]') || l.includes('BERHASIL') || l.includes('SUKSES')) cls += ' success';
+            else if (l.includes('[INFO]')) cls += ' info';
+            return `<div class="${cls}">${escapeHtml(l)}</div>`;
+        }).join('');
+        el.scrollTop = el.scrollHeight;
+    }
+
+    // ---------------------------------------------------------------------------
+    // SocketIO real-time
+    // ---------------------------------------------------------------------------
+    socket.on('log_tail', function(data) {
+        if (data.lines) {
+            const el = document.getElementById('log-console');
+            const wasAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 50;
+            
+            for (const line of data.lines) {
+                let cls = 'log-line';
+                if (line.includes('[ERROR]') || line.includes('GAGAL')) cls += ' error';
+                else if (line.includes('[WARNING]')) cls += ' warning';
+                else if (line.includes('[OK]') || line.includes('BERHASIL') || line.includes('SUKSES')) cls += ' success';
+                else if (line.includes('[INFO]')) cls += ' info';
+                
+                const div = document.createElement('div');
+                div.className = cls;
+                div.textContent = line;
+                el.appendChild(div);
+                logLines.push(line);
+            }
+            
+            // Trim old lines
+            while (el.children.length > MAX_LOG_LINES) {
+                el.removeChild(el.firstChild);
+            }
+            
+            if (wasAtBottom) el.scrollTop = el.scrollHeight;
+        }
+    });
+
+    socket.on('connect', function() {
+        console.log('WebSocket connected');
+        socket.emit('subscribe_all_logs');
+    });
+
+    // ---------------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------------
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatBytes(bytes) {
+        if (bytes > 1024*1024*1024) return (bytes/1024/1024/1024).toFixed(1) + ' GB';
+        if (bytes > 1024*1024) return (bytes/1024/1024).toFixed(0) + ' MB';
+        if (bytes > 1024) return (bytes/1024).toFixed(0) + ' KB';
+        return bytes + ' B';
+    }
+
+    // ---------------------------------------------------------------------------
+    // Session Check
+    // ---------------------------------------------------------------------------
+    async function runSessionCheck() {
+        const el = document.getElementById('session-status-card');
+        el.innerHTML = '<div style="text-align:center;padding:12px"><span class="spinner"></span> Mengecek sesi...</div>';
+        try {
+            const res = await api('/api/session/check', 'POST');
+            if (res.ok) {
+                pollProcessOutput(res.pid, el);
+            } else {
+                el.innerHTML = `<div style="color:var(--red)">${res.error}</div>`;
+            }
+        } catch (e) {
+            el.innerHTML = `<div style="color:var(--red)">Gagal: ${e.message}</div>`;
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Auto Cleanup
+    // ---------------------------------------------------------------------------
+    async function runAutoCleanup() {
+        const el = document.getElementById('tools-output');
+        el.innerHTML = '<div style="text-align:center;padding:12px"><span class="spinner"></span> Membersihkan...</div>';
+        try {
+            const res = await api('/api/action/cleanup', 'POST');
+            if (res.ok) {
+                pollProcessOutput(res.pid, el);
+            } else {
+                el.innerHTML = `<div style="color:var(--red)">${res.error}</div>`;
+            }
+        } catch (e) {
+            el.innerHTML = `<div style="color:var(--red)">Gagal: ${e.message}</div>`;
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Stats Panel
+    // ---------------------------------------------------------------------------
+    async function refreshStats() {
+        try {
+            const res = await api('/api/stats');
+            if (!res.ok) return;
+            const s = res.stats || {};
+            const t = s.totals || {};
+            const p = s.patterns || {};
+            const el = document.getElementById('stats-panel');
+
+            const totalAttempts = (t.total_success || 0) + (t.total_failed || 0);
+            const successRate = totalAttempts > 0 ? Math.round(t.total_success / totalAttempts * 100) : 0;
+
+            let html = `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+                    <div style="background:var(--bg);border-radius:8px;padding:12px;text-align:center">
+                        <div style="font-size:22px;font-weight:700;color:var(--green)">${t.total_success || 0}</div>
+                        <div style="font-size:11px;color:var(--text2)">Total Sukses</div>
+                    </div>
+                    <div style="background:var(--bg);border-radius:8px;padding:12px;text-align:center">
+                        <div style="font-size:22px;font-weight:700;color:var(--red)">${t.total_failed || 0}</div>
+                        <div style="font-size:11px;color:var(--text2)">Total Gagal</div>
+                    </div>
+                    <div style="background:var(--bg);border-radius:8px;padding:12px;text-align:center">
+                        <div style="font-size:22px;font-weight:700;color:var(--blue)">${successRate}%</div>
+                        <div style="font-size:11px;color:var(--text2)">Success Rate</div>
+                    </div>
+                    <div style="background:var(--bg);border-radius:8px;padding:12px;text-align:center">
+                        <div style="font-size:22px;font-weight:700;color:var(--accent2)">${p.total_sessions || 0}</div>
+                        <div style="font-size:11px;color:var(--text2)">Total Sesi</div>
+                    </div>
+                </div>`;
+
+            if (p.top_errors && p.top_errors.length > 0) {
+                html += '<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Top Errors:</div>';
+                for (const [err, count] of p.top_errors) {
+                    html += `<div style="font-size:12px;color:var(--red);padding:3px 0">❌ ${escapeHtml(err)} (${count}x)</div>`;
+                }
+            }
+
+            if (s.recent_sessions && s.recent_sessions.length > 0) {
+                html += '<div style="font-size:12px;color:var(--text2);margin:10px 0 6px">Sesi Terakhir:</div>';
+                for (const sess of s.recent_sessions.slice().reverse()) {
+                    const rate = sess.total > 0 ? Math.round(sess.success / sess.total * 100) : 0;
+                    html += `<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between">
+                        <span>Sesi #${sess.id}</span>
+                        <span>${sess.success}/${sess.total} (${rate}%) — ${sess.duration} mnt</span>
+                    </div>`;
+                }
+            }
+
+            el.innerHTML = html || '<div class="empty-state"><div class="icon">📈</div>Belum ada data statistik</div>';
+        } catch (e) {}
+    }
+
+    // ---------------------------------------------------------------------------
+    // Screenshots Panel
+    // ---------------------------------------------------------------------------
+    async function refreshScreenshots() {
+        try {
+            const res = await api('/api/screenshots');
+            if (!res.ok) return;
+            const el = document.getElementById('screenshots-panel');
+            const shots = res.screenshots || [];
+
+            if (shots.length === 0) {
+                el.innerHTML = '<div class="empty-state"><div class="icon">📸</div>Tidak ada screenshot debug</div>';
+                return;
+            }
+
+            el.innerHTML = shots.map(s => {
+                const age = Math.round((Date.now()/1000 - s.mtime) / 3600);
+                const ageText = age < 1 ? 'Baru' : age < 24 ? age + ' jam lalu' : Math.round(age/24) + ' hari lalu';
+                return `<div style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid var(--border)">
+                    <img src="/api/screenshot/${encodeURIComponent(s.name)}" 
+                         style="width:60px;height:40px;object-fit:cover;border-radius:4px;cursor:pointer;border:1px solid var(--border)"
+                         onclick="window.open(this.src)" title="Klik untuk buka ukuran penuh">
+                    <div style="flex:1;min-width:0">
+                        <div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</div>
+                        <div style="font-size:11px;color:var(--text2)">${ageText} — ${formatBytes(s.size)}</div>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch (e) {}
+    }
+
+    // ---------------------------------------------------------------------------
+    // Activity Feed — parse log untuk activity terkini
+    // ---------------------------------------------------------------------------
+    async function refreshActivity() {
+        try {
+            const res = await api('/api/logs?lines=200');
+            if (!res.ok || !res.logs) return;
+            const el = document.getElementById('activity-feed');
+            const logs = res.logs;
+
+            const activities = [];
+
+            for (const line of logs) {
+                let icon = null, color = null;
+
+                // HANYA tampilkan event yang benar-benar penting
+                // Upload mulai
+                if (line.includes('Menjalankan otomatisasi upload')) {
+                    icon = '🚀'; color = 'var(--blue)';
+                }
+                // Sukses upload
+                else if (line.includes('BERHASIL DITERBITKAN')) {
+                    icon = '✅'; color = 'var(--green)';
+                }
+                // Per platform sukses
+                else if (line.includes('[+]') && line.includes('BERHASIL')) {
+                    icon = '✅'; color = 'var(--green)';
+                }
+                // Gagal
+                else if (line.includes('[GAGAL') || line.includes('[X]') || line.includes('GAGAL') || line.includes('Error PERMANEN')) {
+                    icon = '❌'; color = 'var(--red)';
+                }
+                // Retry
+                else if (line.includes('[RETRY')) {
+                    icon = '🔄'; color = 'var(--yellow)';
+                }
+                // File selesai penuh -> pindah ke done
+                else if (line.includes('diamankan ke folder')) {
+                    icon = '📦'; color = 'var(--green)';
+                }
+                // Sesi baru dimulai
+                else if (line.includes('===== Sesi')) {
+                    icon = '🤖'; color = 'var(--accent2)';
+                }
+                // Daemon crash/restart
+                else if (line.includes('CRASH') || line.includes('Auto-restart')) {
+                    icon = '⚠️'; color = 'var(--red)';
+                }
+                // File baru terdeteksi
+                else if (line.includes('File baru terdeteksi')) {
+                    icon = '📥'; color = 'var(--blue)';
+                }
+                // Sistem selesai / kosong
+                else if (line.includes('[FINISH]') || line.includes('[SYSTEM STOP]')) {
+                    icon = '🏁'; color = 'var(--accent2)';
+                }
+                // Skip semua lainnya: sleep, clean, info, blokir, dll
+                else {
+                    continue;
+                }
+
+                // Skip noise
+                if (line.includes('Hapus __pycache__') || line.includes('Hapus .part') || line.includes('Hapus meta cache')) continue;
+
+                activities.push({ icon, color, text: line });
+            }
+
+            if (activities.length === 0) {
+                el.innerHTML = '<div class="empty-state" style="padding:20px"><div style="font-size:32px;margin-bottom:8px">😴</div><div style="color:var(--text2);font-size:13px">Menunggu... Tidak ada aktivitas</div></div>';
+                return;
+            }
+
+            const recent = activities.slice(-25).reverse();
+            el.innerHTML = recent.map(a => 
+                `<div style="display:flex;align-items:start;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:13px">
+                    <span style="flex-shrink:0;font-size:16px">${a.icon}</span>
+                    <span style="color:${a.color};flex:1;word-break:break-word">${escapeHtml(a.text)}</span>
+                </div>`
+            ).join('');
+        } catch (e) {}
+    }
+
+    // ---------------------------------------------------------------------------
+    // Daemon Control
+    // ---------------------------------------------------------------------------
+    async function startDaemon() {
+        const btn = document.getElementById('btn-daemon-start');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Starting...';
+        try {
+            const res = await api('/api/daemon/start', 'POST', { interval: 60 });
+            if (res.ok) {
+                showToast(res.message, 'success');
+                refreshDaemonStatus();
+            } else {
+                showToast(res.error, 'error');
+            }
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '▶ Start Daemon (Auto-Resume)';
+    }
+
+    async function stopDaemon() {
+        if (!confirm('Hentikan daemon? Upload yang sedang berjalan akan selesai dulu.')) return;
+        try {
+            const res = await api('/api/daemon/stop', 'POST');
+            showToast(res.message, res.ok ? 'success' : 'error');
+            refreshDaemonStatus();
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+    }
+
+    async function refreshDaemonStatus() {
+        try {
+            const data = await api('/api/daemon/status');
+            if (!data.ok) return;
+            const st = data.status || {};
+            const running = data.running;
+            const indicator = document.getElementById('daemon-indicator');
+            const stateText = document.getElementById('daemon-state-text');
+            const detailText = document.getElementById('daemon-detail-text');
+            const btnStart = document.getElementById('btn-daemon-start');
+            const btnStop = document.getElementById('btn-daemon-stop');
+
+            const stateLabels = {
+                'running': '🟢 Daemon Aktif — Upload berjalan',
+                'retrying': '🟡 Daemon Retry — Menunggu sebelum coba lagi',
+                'idle': '🔵 Daemon Idle — Menunggu file baru',
+                'restarting': '🟠 Daemon Restart — Memulai ulang setelah error',
+                'stopped': '🔴 Daemon Berhenti',
+                'unknown': '⚪ Daemon: Tidak Aktif'
+            };
+
+            stateText.textContent = stateLabels[st.state] || '⚪ Daemon: ' + (st.state || 'Unknown');
+            indicator.style.background = running ? 'var(--green)' : 'var(--text2)';
+
+            let detail = '';
+            if (st.session) detail += `Sesi #${st.session}`;
+            if (st.remaining !== undefined) detail += ` | Sisa: ${st.remaining} file`;
+            if (st.last_error) detail += ` | Error: ${st.last_error.substring(0, 60)}`;
+            if (st.age_seconds !== undefined) detail += ` | Umur: ${Math.round(st.age_seconds)}s`;
+            detailText.textContent = detail;
+
+            btnStart.style.display = running ? 'none' : '';
+            btnStop.style.display = running ? '' : 'none';
+        } catch (e) {}
+    }
+
+    // ---------------------------------------------------------------------------
+    // Init
+    // ---------------------------------------------------------------------------
+    refreshDashboard();
+    refreshLogs();
+    refreshDaemonStatus();
+    refreshActivity();
+    refreshStats();
+    refreshScreenshots();
+    
+    // Auto-refresh every 15 seconds
+    setInterval(() => {
+        refreshDashboard();
+        refreshDaemonStatus();
+        refreshActivity();
+    }, 15000);
+    
+    // Stats & screenshots: refresh every 30 seconds (lebih ringan)
+    setInterval(() => {
+        refreshStats();
+        refreshScreenshots();
+    }, 30000);
+    </script>
+</body>
+</html>

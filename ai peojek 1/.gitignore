@@ -1,0 +1,42 @@
+# Environment & secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# VS Code
+.vscode/
+
+# Runtime data (changes frequently, not source code)
+session_stats.json
+session_status.json
+upload_history.json
+upload_platforms.json
+clipper_progress.json
+automation_run.log
+daemon_status.json
+
+# Browser profiles (contain login cookies)
+browser_profiles/
+
+# Downloaded videos & cache
+downloads/
+output_clips/
+cache/
+debug_meta/
+
+# Distribution packages
+paket_dist/
+
+# Temporary files
+*.tmp
+fbupload_*TEMP*.mp4
+
+# IDE
+*.swp
+*.swo
+*~

@@ -471,21 +471,10 @@ async def _toggle_brand_rows(page, brand):
 
 
 async def _set_meta_destinations(page, platform):
-    """Best-effort: pilih akun tujuan. 'both' = biarkan semua akun tercentang."""
-    if platform == "both":
-        logger.info("Meta: Tujuan = FB + IG (semua akun terhubung dibiarkan tercentang).")
-        return
-    if platform == "instagram":
-        try:
-            body = await page.evaluate("() => document.body ? document.body.innerText.slice(0, 3000) : ''")
-            low = body.lower()
-            if "connect your instagram" in low or "hubungkan akun instagram" in low:
-                logger.warning("Meta: IG belum terhubung ke Business Suite — posting mungkin hanya ke FB.")
-        except Exception:
-            pass
-
-    brand_to_remove = "instagram" if platform == "facebook" else "facebook"
-    logger.info(f"Meta: Menonaktifkan akun '{brand_to_remove}' (tujuan hanya {platform.upper()}).")
+    """Best-effort: pastikan posting hanya ke Facebook."""
+    # Matikan toggle Instagram jika ada (posting hanya ke FB)
+    brand_to_remove = "instagram"
+    logger.info(f"Meta: Memastikan posting hanya ke Facebook (menonaktifkan '{brand_to_remove}' jika ada).")
 
     unchecked = await _toggle_brand_rows(page, brand_to_remove)
     if unchecked == 0:
@@ -494,7 +483,7 @@ async def _set_meta_destinations(page, platform):
             if await _click_exact_text(page, ("Posting ke", "Post to", "Where to post")):
                 await asyncio.sleep(1)
                 unchecked = await _toggle_brand_rows(page, brand_to_remove)
-                await page.keyboard.press("Escape")  # tutup dropdown agar tidak menutupi tombol Bagikan
+                await page.keyboard.press("Escape")
         except Exception:
             pass
 
@@ -621,9 +610,9 @@ async def _wait_post_confirmed(page, timeout=90):
 
 async def upload_meta_reels(page, video_path, caption, platform="facebook"):
     """
-    Upload Reels ke Meta Business Suite (Facebook dan/atau Instagram).
+    Upload Reels ke Meta Business Suite (Facebook).
 
-    Platform: 'facebook', 'instagram', atau 'both'.
+    Platform: 'facebook' atau 'both' (fb + ig).
     Alur: buka composer -> upload file -> tunggu proses selesai -> isi caption ->
           atur tujuan akun -> klik Share -> tunggu konfirmasi.
     Setiap kegagalan disimpan sebagai screenshot + dump teks di folder debug_meta/.
@@ -645,7 +634,7 @@ async def upload_meta_reels(page, video_path, caption, platform="facebook"):
     if _looks_like_login(page):
         await _page_dump(page, "meta_need_login")
         logger.error("Meta: Diarahkan ke halaman login — sesi kedaluwarsa. "
-                     "Jalankan BUKA_LOGIN_SOSMED.bat lalu login Facebook/Instagram.")
+                     "Jalankan BUKA_LOGIN_SOSMED.bat lalu login Facebook.")
         return False
 
     # 2. Tutup dialog penghalang (account chooser, banner consent)
@@ -728,9 +717,8 @@ async def main_uploader_detailed(video_path, title, description,
                                  targets=["facebook"],
                                  playlist=None, premiere=False):
     """
-    Upload ke platform Meta (Facebook &/atau Instagram) dan laporkan hasil
-    PER-PLATFORM. Program ini HANYA menangani Meta — YouTube/TikTok adalah
-    urusan 'ai projek 2'.
+    Upload ke platform Facebook dan laporkan hasil PER-PLATFORM.
+    Program ini HANYA menangani Facebook.
 
     Mengembalikan dict {platform: bool} untuk setiap platform yang DIMINTA:
       - True  -> berhasil (atau terverifikasi sudah terbit)
@@ -749,7 +737,7 @@ async def main_uploader_detailed(video_path, title, description,
 
     async with async_playwright() as p:
         # Meta (FB & IG) Upload
-        meta_targets = [t for t in targets if t in ["facebook", "instagram"]]
+        meta_targets = [t for t in targets if t == "facebook"]
         if meta_targets:
             profile_meta = os.path.join(PROFILES_DIR, "FBautomation")
             if not os.path.exists(profile_meta):
@@ -761,12 +749,7 @@ async def main_uploader_detailed(video_path, title, description,
                 try:
                     context, page, browser_label = await launch_profile_browser(p, profile_meta)
                     logger.info(f"Browser yang dipakai: {browser_label}")
-                    if meta_targets == ["facebook"]:
-                        meta_platform = "facebook"
-                    elif meta_targets == ["instagram"]:
-                        meta_platform = "instagram"
-                    else:
-                        meta_platform = "both"
+                    meta_platform = "facebook"
                     res = await upload_meta_reels(
                         page, video_path, f"{title}\n\n{description}",
                         platform=meta_platform,
@@ -818,8 +801,6 @@ async def probe_meta_composer():
     sehingga selector pada upload_meta_reels bisa disesuaikan bila Meta mengubah UI.
     """
     profile_dir = os.path.join(PROFILES_DIR, "FBautomation")
-    if not os.path.exists(profile_dir):
-        profile_dir = os.path.join(PROFILES_DIR, "IGautomation")
     if not os.path.exists(profile_dir):
         logger.error("Profil Meta tidak ditemukan. Login dulu via BUKA_LOGIN_SOSMED.bat.")
         return False
@@ -908,8 +889,6 @@ async def test_meta_session():
     """
     profile_dir = os.path.join(PROFILES_DIR, "FBautomation")
     if not os.path.exists(profile_dir):
-        profile_dir = os.path.join(PROFILES_DIR, "IGautomation")
-    if not os.path.exists(profile_dir):
         logger.error("Profil Meta tidak ditemukan. Jalankan BUKA_LOGIN_SOSMED.bat dan login Facebook dulu.")
         return False
 
@@ -967,10 +946,10 @@ async def test_meta_session():
                 result = True
             elif need_login:
                 print("\n[FAIL] ❌ BELUM LOGIN — halaman mengarahkan ke login.")
-                print("       Jalankan BUKA_LOGIN_SOSMED.bat → pilih 2 (Facebook) dan selesaikan login.")
+                print("       Jalankan BUKA_LOGIN_SOSMED.bat → pilih 1 (Facebook) dan selesaikan login.")
             elif has_login_text:
                 print("\n[FAIL] ❌ Terdeteksi halaman LOGIN — sesi belum masuk.")
-                print("       Jalankan BUKA_LOGIN_SOSMED.bat → pilih 2 (Facebook) dan selesaikan login.")
+                print("       Jalankan BUKA_LOGIN_SOSMED.bat → pilih 1 (Facebook) dan selesaikan login.")
             else:
                 print("\n[?] TIDAK YAKIN — halaman terbuka tapi sinyal tidak jelas.")
                 print(f"    Cuplikan teks halaman: {body_text[:120]!r}")
@@ -1000,8 +979,8 @@ if __name__ == "__main__":
         print("  python social_uploader.py --probe                            # diagnosa composer Meta (tanpa upload)")
         print("  python social_uploader.py --test                             # uji sesi Meta (tanpa upload)")
         print("  python social_uploader.py <video> <judul> <deskripsi>          # lalu PILIH tujuan upload")
-        print("  python social_uploader.py <video> <judul> <deskripsi> <targets> # targets: facebook,instagram")
-        print("Example: python social_uploader.py clip.mp4 'My Title' 'My Desc' 'facebook,instagram'")
+        print("  python social_uploader.py <video> <judul> <deskripsi> <targets> # targets: facebook")
+        print("Example: python social_uploader.py clip.mp4 'My Title' 'My Desc' 'facebook'")
         sys.exit(1)
 
     v_path = sys.argv[1]

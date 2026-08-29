@@ -178,7 +178,7 @@ def _local_knowledge_reply(prompt):
         return (
             "Login Sosial Media:\n\n"
             "1. Buka BUKA_LOGIN_SOSMED.bat\n"
-            "2. Pilih platform (Facebook/Instagram)\n"
+            "2. Pilih 1 (Facebook Business Suite)\n"
             "3. Login di browser yang muncul\n"
             "4. Setelah masuk dashboard, tekan ENTER di terminal\n\n"
             "Jika upload gagal karena sesi expired, jalankan ulang\n"
@@ -210,7 +210,8 @@ def _local_knowledge_reply(prompt):
     if any(w in q for w in ("durasi", "duration", "part", "berapa lama")):
         return (
             "Durasi Part:\n\n"
-            "Default: 120 detik (2 menit) per part\n"
+            "Default: 800 detik (13:20 menit) per part\n"
+            "Video < 20:50 menit diupload FULL tanpa split.\n"
             "Ganti: python batch_clipper_fb.py <url> 180\n"
             "       (180 detik per part)\n\n"
             "Part terakhir yang sangat pendek (< 30% durasi part)\n"
