@@ -24,6 +24,8 @@ import re
 import shutil
 import sys
 import time
+import subprocess
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 # Aktifkan anti-sleep agar program tetap jalan walau laptop terkunci/ditinggal
 try:
@@ -176,6 +178,35 @@ def build_title_and_description(video_title, part_index, total_parts, source_url
 # ---------------------------------------------------------------------------
 # Rendering satu part
 # ---------------------------------------------------------------------------
+def _detect_hardware_encoding():
+    """Deteksi hardware encoding (NVENC/QuickSync) jika tersedia."""
+    try:
+        result = subprocess.run(
+            ['ffmpeg', '-encoders'],
+            capture_output=True, text=True, timeout=10
+        )
+        encoders = result.stdout
+        if 'h264_nvenc' in encoders:
+            return 'h264_nvenc', 'p4'  # NVIDIA NVENC
+        if 'h264_qsv' in encoders:
+            return 'h264_qsv', 'veryfast'  # Intel QuickSync
+    except Exception:
+        pass
+    return 'libx264', 'ultrafast'  # Fallback software encoding
+
+
+# Cache hardware encoding detection
+_HW_CODEC = None
+_HW_PRESET = None
+
+
+def get_hw_encoder():
+    global _HW_CODEC, _HW_PRESET
+    if _HW_CODEC is None:
+        _HW_CODEC, _HW_PRESET = _detect_hardware_encoding()
+    return _HW_CODEC, _HW_PRESET
+
+
 def make_background(size, color=(16, 16, 24), duration=None):
     """Latar belakang polos gelap (tanpa ImageMagick)."""
     arr = np.zeros((size[1], size[0], 3), dtype=np.uint8)
@@ -193,6 +224,39 @@ def _part_file_is_corrupt(path, min_ok_bytes=1_000_000):
     except OSError:
         return True
     return size <= 0 or size < min_ok_bytes
+
+
+# Cache untuk text clips (dibuat sekali, dipakai berulang)
+_text_clip_cache = {}
+
+
+def get_cached_text_clip(text, font_size, color, stroke_color, stroke_width, size):
+    """Ambil text clip dari cache atau buat baru."""
+    key = (text, font_size, color, stroke_color, stroke_width, tuple(size) if size else None)
+    if key not in _text_clip_cache:
+        _text_clip_cache[key] = create_text_clip_fallback(
+            text, font_size=font_size, color=color, stroke_color=stroke_color,
+            stroke_width=stroke_width, size=size
+        )
+    return _text_clip_cache[key]
+
+
+def ffmpeg_fast_copy(video_path, start_time, duration, out_path):
+    """Copy video segment menggunakan ffmpeg (tanpa re-encode, sangat cepat)."""
+    cmd = [
+        'ffmpeg', '-y',
+        '-ss', str(start_time),
+        '-i', video_path,
+        '-t', str(duration),
+        '-c', 'copy',
+        '-avoid_negative_ts', 'make_zero',
+        out_path
+    ]
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=300)
+        return result.returncode == 0 and os.path.exists(out_path)
+    except Exception:
+        return False
 
 
 def render_part(video_path, video_title, source_url, part_index, total_parts,
@@ -228,8 +292,8 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
         pos_y = 160 + (AREA_VIDEO_MAKS_H - new_h) // 2
         komponen.append(vclip.with_position(('center', pos_y)).with_duration(dur))
 
-        # Teks atas: nomor part + judul singkat
-        txt_label = create_text_clip_fallback(
+        # Teks atas: nomor part + judul singkat (dari cache)
+        txt_label = get_cached_text_clip(
             f"PART {part_index} / {total_parts}",
             font_size=66, color='yellow', stroke_color='black', stroke_width=3,
             size=(950, None),
@@ -237,7 +301,7 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
         if txt_label:
             komponen.append(txt_label.with_position(('center', 70)).with_duration(dur))
 
-        txt_title = create_text_clip_fallback(
+        txt_title = get_cached_text_clip(
             short_title(video_title, 70),
             font_size=38, color='white', stroke_color='black', stroke_width=2,
             size=(950, None),
@@ -248,7 +312,7 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
         # Teks bawah: SUMBER = NAMA CHANNEL YouTube (aman hak cipta);
         # link sumber tetap ditulis di deskripsi saat upload.
         nama_sumber = channel_name if channel_name else source_url
-        txt_src = create_text_clip_fallback(
+        txt_src = get_cached_text_clip(
             f"Sumber: {nama_sumber}",
             font_size=32, color='#dddddd', stroke_color='black', stroke_width=2,
             size=(950, None),
@@ -257,10 +321,27 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
             komponen.append(txt_src.with_position(('center', 1780)).with_duration(dur))
 
         final = CompositeVideoClip(komponen)
-        final.write_videofile(out_path, codec="libx264", audio_codec="aac",
-                              fps=30, preset="ultrafast",
+        
+        # Gunakan hardware encoding jika tersedia
+        hw_codec, hw_preset = get_hw_encoder()
+        
+        final.write_videofile(out_path, codec=hw_codec, audio_codec="aac",
+                              fps=30, preset=hw_preset,
                               threads=8, logger="bar")
     return True
+
+
+def _render_part_worker(args):
+    """Worker function untuk parallel rendering."""
+    video_path, video_title, source_url, part_index, total_parts,
+    part_duration, out_path, channel_name = args
+    try:
+        ok = render_part(video_path, video_title, source_url, part_index,
+                         total_parts, part_duration, out_path, channel_name)
+        return (part_index, ok, out_path)
+    except Exception as e:
+        print(f"[!] Error rendering part {part_index}: {e}")
+        return (part_index, False, out_path)
 
 
 # ---------------------------------------------------------------------------
@@ -675,34 +756,57 @@ def main():
             print(f"[-] File full video korup — dilewati.")
     else:
         # Mode SPLIT: render tiap part (skip yang sudah ada -> resume otomatis)
+        # Kumpulkan part yang perlu di-render
+        parts_to_render = []
+        parts_existing = []
+        
         for part_index in range(1, total_parts + 1):
             dest_name = f"fbupload_{video_id}_{part_index}.mp4"
             dest_path = os.path.join(AUTOMASI_DIR, dest_name)
+            
             if os.path.exists(dest_path) and _part_file_is_corrupt(dest_path):
                 print(f"[!] Part {part_index} korup (ukuran tidak wajar) — dihapus & dirender ulang.")
                 try:
                     os.remove(dest_path)
                 except Exception:
                     pass
+            
             if not os.path.exists(dest_path):
                 t0 = (part_index - 1) * part_duration
                 t1 = min(part_index * part_duration, total_duration)
-                print(f"\n[*] {'='*50}")
-                print(f"[*] MERENDER Part {part_index}/{total_parts} "
-                      f"({t0:.0f}s - {t1:.0f}s)")
-                print(f"[*] Progress: {part_index - 1}/{total_parts} selesai, "
-                      f"{total_parts - part_index + 1} tersisa")
-                print(f"[*] {'='*50}")
-                t_render_start = time.time()
-                ok = render_part(video_path, video_title, source_url, part_index,
-                                 total_parts, part_duration, dest_path, channel_name)
-                t_render_elapsed = time.time() - t_render_start
-                if not ok:
-                    print(f"[-] Gagal merender part {part_index}.")
-                    continue
-                print(f"[OK] Part {part_index} selesai dirender ({t_render_elapsed:.1f} detik)")
+                print(f"[*] Part {part_index} perlu di-render ({t0:.0f}s - {t1:.0f}s)")
+                parts_to_render.append((
+                    video_path, video_title, source_url, part_index,
+                    total_parts, part_duration, dest_path, channel_name
+                ))
             else:
                 print(f"[=] Part {part_index} sudah ada (skip rendering)")
+                parts_existing.append((part_index, dest_name, dest_path))
+        
+        # Render paralel jika ada part yang perlu di-render
+        if parts_to_render:
+            num_workers = min(len(parts_to_render), os.cpu_count() or 4)
+            print(f"\n[*] MERENDER {len(parts_to_render)} part secara paralel (workers: {num_workers})")
+            t_render_start = time.time()
+            
+            with ProcessPoolExecutor(max_workers=num_workers) as executor:
+                futures = {executor.submit(_render_part_worker, args): args for args in parts_to_render}
+                
+                for future in as_completed(futures):
+                    part_index, ok, out_path = future.result()
+                    if ok:
+                        print(f"[OK] Part {part_index} selesai dirender")
+                    else:
+                        print(f"[-] Gagal merender part {part_index}")
+            
+            t_render_elapsed = time.time() - t_render_start
+            print(f"[OK] Semua part selesai dirender ({t_render_elapsed:.1f} detik)")
+        
+        # Kumpulkan semua part yang siap
+        for part_index in range(1, total_parts + 1):
+            dest_name = f"fbupload_{video_id}_{part_index}.mp4"
+            dest_path = os.path.join(AUTOMASI_DIR, dest_name)
+            
             if _part_file_is_corrupt(dest_path):
                 print(f"[!] Part {part_index} tetap korup — dilewati (tidak akan di-upload).")
                 try:
@@ -710,6 +814,7 @@ def main():
                 except Exception:
                     pass
                 continue
+            
             rendered.append((part_index, dest_name, dest_path))
 
     print(f"\n[+] Selesai: {len(rendered)} part siap upload "
