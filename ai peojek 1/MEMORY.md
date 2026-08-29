@@ -145,8 +145,8 @@ Program difokuskan HANYA ke Facebook (Instagram dihapus). Perbaikan splitting lo
 - `fbupload_4Rw03dcxfWk_1TEMP_MPY_wvf_snd.mp4` — file temp sampah
 
 ### Cara Kerja Splitting Baru:
-- **Video < 2:50 menit (170 detik)**: Upload FULL tanpa split. File disalin langsung dari video sumber.
-- **Video >= 2:50 menit**: Split menjadi part-part (120 detik/part default). Part terakhir < 30% digabung.
+- **Video < 20:20 menit (1220 detik)**: Upload FULL tanpa split. File disalin langsung dari video sumber.
+- **Video >= 20:20 menit**: Split menjadi part-part (800 detik/part default). Part terakhir < 30% digabung.
 - Cache metadata menyimpan flag `upload_full` agar konsisten antar sesi.
 
 ---

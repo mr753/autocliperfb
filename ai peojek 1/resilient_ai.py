@@ -211,8 +211,9 @@ def _local_knowledge_reply(prompt):
         return (
             "Durasi Part:\n\n"
             "Default: 800 detik (13:20 menit) per part\n"
-            "Video < 20:50 menit diupload FULL tanpa split.\n"
-            "Ganti: python batch_clipper_fb.py <url> 180\n"
+            "Video < 20:20 menit diupload FULL tanpa split (lebih banyak yang nonton).\n"
+            "Video >= 20:20 menit di-split jadi beberapa part.\n"
+            "Ganti durasi part: python batch_clipper_fb.py <url> 180\n"
             "       (180 detik per part)\n\n"
             "Part terakhir yang sangat pendek (< 30% durasi part)\n"
             "otomatis digabung ke part sebelumnya."
