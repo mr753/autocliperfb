@@ -258,7 +258,7 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
 
         final = CompositeVideoClip(komponen)
         final.write_videofile(out_path, codec="libx264", audio_codec="aac",
-                              fps=30, logger=None)
+                              fps=30, logger="bar")
     return True
 
 
@@ -686,13 +686,22 @@ def main():
             if not os.path.exists(dest_path):
                 t0 = (part_index - 1) * part_duration
                 t1 = min(part_index * part_duration, total_duration)
-                print(f"[*] Merender Part {part_index}/{total_parts} "
-                      f"({t0:.0f}s - {t1:.0f}s)...")
+                print(f"\n[*] {'='*50}")
+                print(f"[*] MERENDER Part {part_index}/{total_parts} "
+                      f"({t0:.0f}s - {t1:.0f}s)")
+                print(f"[*] Progress: {part_index - 1}/{total_parts} selesai, "
+                      f"{total_parts - part_index + 1} tersisa")
+                print(f"[*] {'='*50}")
+                t_render_start = time.time()
                 ok = render_part(video_path, video_title, source_url, part_index,
                                  total_parts, part_duration, dest_path, channel_name)
+                t_render_elapsed = time.time() - t_render_start
                 if not ok:
                     print(f"[-] Gagal merender part {part_index}.")
                     continue
+                print(f"[OK] Part {part_index} selesai dirender ({t_render_elapsed:.1f} detik)")
+            else:
+                print(f"[=] Part {part_index} sudah ada (skip rendering)")
             if _part_file_is_corrupt(dest_path):
                 print(f"[!] Part {part_index} tetap korup — dilewati (tidak akan di-upload).")
                 try:

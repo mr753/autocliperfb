@@ -679,7 +679,6 @@
                     </div>
                     <div id="session-status-card" style="margin-top:14px"></div>
                     <div id="tools-output" style="margin-top:14px"></div>
-                    <div id="tools-output" style="margin-top:14px"></div>
                 </div>
             </div>
         </div>
@@ -732,6 +731,7 @@
     const socket = io();
     let logLines = [];
     const MAX_LOG_LINES = 300;
+    let activePids = new Set();  // Track PIDs yang sedang di-subscribe
 
     // ---------------------------------------------------------------------------
     // Toast
@@ -854,8 +854,14 @@
                 </div>
                 ${p.remaining_files.length > 0 ? 
                     `<div style="margin-top:6px;font-size:11px;color:var(--yellow)">⏳ ${p.remaining_files.length} file menunggu upload</div>` : ''}
-                ${p.url ? 
-                    `<div style="margin-top:6px"><a href="${escapeHtml(p.url)}" target="_blank" style="font-size:11px;color:var(--blue);text-decoration:none">🔗 Buka YouTube</a></div>` : ''}
+                <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+                    ${p.url ? 
+                        `<a href="${escapeHtml(p.url)}" target="_blank" style="font-size:11px;color:var(--blue);text-decoration:none">🔗 YouTube</a>` : ''}
+                    ${!p.is_complete && p.url ? 
+                        `<button class="btn btn-sm btn-primary" onclick="resumeProject(this.dataset.url)" data-url="${escapeHtml(p.url)}" style="font-size:11px;padding:3px 10px">▶ Lanjutkan</button>` : ''}
+                    ${p.is_complete ? 
+                        `<span style="font-size:11px;color:var(--green)">✅ Selesai</span>` : ''}
+                </div>
             </div>`;
         }
         el.innerHTML = html;
@@ -961,6 +967,8 @@
                 document.getElementById('clip-status').innerHTML = 
                     `<span style="color:var(--green)">✅ Proses dimulai (PID: ${res.pid}) — lihat tab Monitor untuk log real-time</span>`;
                 document.getElementById('yt-url').value = '';
+                // Auto-subscribe ke log real-time proses ini
+                subscribeProcessLogs(res.pid);
                 // Switch to monitor tab
                 showTab('monitor');
                 setTimeout(refreshLogs, 2000);
@@ -986,6 +994,7 @@
                 showToast(res.message, 'success');
                 document.getElementById('upload-status').innerHTML = 
                     `<span style="color:var(--green)">✅ Upload dimulai (PID: ${res.pid})</span>`;
+                subscribeProcessLogs(res.pid);
                 showTab('monitor');
                 setTimeout(refreshLogs, 2000);
             } else {
@@ -1151,6 +1160,53 @@
     // ---------------------------------------------------------------------------
     // SocketIO real-time
     // ---------------------------------------------------------------------------
+    
+    // Auto-subscribe ke log real-time dari sebuah proses (clip/upload)
+    function subscribeProcessLogs(pid) {
+        if (!pid || activePids.has(pid)) return;
+        activePids.add(pid);
+        socket.emit('subscribe_logs', { pid: pid });
+        console.log('Subscribed to logs for PID:', pid);
+    }
+    
+    // Terima log update dari proses spesifik
+    socket.on('log_update', function(data) {
+        if (data.lines && data.lines.length > 0) {
+            const el = document.getElementById('log-console');
+            const wasAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 50;
+            
+            for (const line of data.lines) {
+                let cls = 'log-line';
+                if (line.includes('[ERROR]') || line.includes('GAGAL')) cls += ' error';
+                else if (line.includes('[WARNING]')) cls += ' warning';
+                else if (line.includes('[OK]') || line.includes('BERHASIL') || line.includes('SUKSES')) cls += ' success';
+                else if (line.includes('[INFO]')) cls += ' info';
+                
+                const div = document.createElement('div');
+                div.className = cls;
+                div.textContent = line;
+                el.appendChild(div);
+                logLines.push(line);
+            }
+            
+            while (el.children.length > MAX_LOG_LINES) {
+                el.removeChild(el.firstChild);
+            }
+            
+            if (wasAtBottom) el.scrollTop = el.scrollHeight;
+        }
+        // Update process list real-time
+        refreshProcesses();
+    });
+    
+    // Proses selesai
+    socket.on('process_done', function(data) {
+        activePids.delete(data.pid);
+        showToast('Proses selesai (PID: ' + data.pid + ')', 'success');
+        refreshDashboard();
+        refreshProcesses();
+    });
+    
     socket.on('log_tail', function(data) {
         if (data.lines) {
             const el = document.getElementById('log-console');
@@ -1381,6 +1437,22 @@
                 else if (line.includes('[FINISH]') || line.includes('[SYSTEM STOP]')) {
                     icon = '🏁'; color = 'var(--accent2)';
                 }
+                // Rendering progress
+                else if (line.includes('MERENDER Part') || line.includes('Merender Part')) {
+                    icon = '🎬'; color = 'var(--blue)';
+                }
+                // Render selesai
+                else if (line.includes('selesai dirender')) {
+                    icon = '✅'; color = 'var(--green)';
+                }
+                // Part skip (sudah ada)
+                else if (line.includes('sudah ada (skip')) {
+                    icon = '⏭️'; color = 'var(--text2)';
+                }
+                // Download progress
+                else if (line.includes('Downloading') || line.includes('download')) {
+                    icon = '📥'; color = 'var(--blue)';
+                }
                 // Skip semua lainnya: sleep, clean, info, blokir, dll
                 else {
                     continue;
@@ -1477,6 +1549,74 @@
     }
 
     // ---------------------------------------------------------------------------
+    // Process List — real-time
+    // ---------------------------------------------------------------------------
+    async function refreshProcesses() {
+        try {
+            const res = await api('/api/processes');
+            if (!res.ok) return;
+            const el = document.getElementById('process-list');
+            const procs = res.processes || {};
+            const entries = Object.entries(procs);
+            
+            if (entries.length === 0) {
+                el.innerHTML = '<div class="empty-state"><div class="icon">🔄</div>Tidak ada proses aktif</div>';
+                return;
+            }
+            
+            el.innerHTML = entries.map(([pid, info]) => {
+                const elapsed = info.elapsed ? Math.round(info.elapsed) + 'd' : '?';
+                const lastLogs = (info.logs || []).slice(-5);
+                const logHtml = lastLogs.map(l => {
+                    let color = 'var(--text2)';
+                    if (l.includes('[ERROR]') || l.includes('GAGAL')) color = 'var(--red)';
+                    else if (l.includes('[OK]') || l.includes('BERHASIL')) color = 'var(--green)';
+                    else if (l.includes('[WARNING]')) color = 'var(--yellow)';
+                    return `<div style="color:${color};font-size:11px;padding:1px 0;white-space:pre-wrap;word-break:break-all">${escapeHtml(l.substring(0, 120))}</div>`;
+                }).join('');
+                
+                return `<div style="background:var(--bg);border-radius:8px;padding:12px;margin-bottom:8px;border:1px solid var(--border)">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                        <div>
+                            <span style="font-size:12px;font-weight:600;color:var(--accent2)">${escapeHtml(info.name || 'process')}</span>
+                            <span style="font-size:11px;color:var(--text2);margin-left:8px">PID: ${pid}</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <span style="font-size:11px;color:var(--text2)">${elapsed}</span>
+                            <span class="badge ${info.running ? 'badge-green' : 'badge-gray'}">${info.running ? 'Running' : 'Done'}</span>
+                            ${info.running ? `<button class="btn btn-sm btn-danger" onclick="killProcess(${pid})">Stop</button>` : ''}
+                        </div>
+                    </div>
+                    ${logHtml ? `<div style="background:var(--bg3);border-radius:6px;padding:8px;margin-top:4px;max-height:100px;overflow-y:auto;font-family:monospace">${logHtml}</div>` : ''}
+                </div>`;
+            }).join('');
+        } catch (e) {}
+    }
+    
+    async function killProcess(pid) {
+        try {
+            const res = await api('/api/kill/' + pid, 'POST');
+            showToast(res.message || (res.ok ? 'Proses dihentikan' : 'Gagal menghentikan'), res.ok ? 'success' : 'error');
+            refreshProcesses();
+        } catch (e) {
+            showToast('Gagal: ' + e.message, 'error');
+        }
+    }
+    
+    // ---------------------------------------------------------------------------
+    // Resume Project — lanjutkan proyek yang belum selesai
+    // ---------------------------------------------------------------------------
+    async function resumeProject(url) {
+        if (!url) {
+            showToast('URL proyek tidak ditemukan', 'error');
+            return;
+        }
+        document.getElementById('yt-url').value = url;
+        showTab('klip');
+        showToast('URL dimasukkan — klik Mulai Klip untuk melanjutkan', 'info');
+    }
+
+    // ---------------------------------------------------------------------------
     // Init
     // ---------------------------------------------------------------------------
     refreshDashboard();
@@ -1485,12 +1625,14 @@
     refreshActivity();
     refreshStats();
     refreshScreenshots();
+    refreshProcesses();
     
     // Auto-refresh every 15 seconds
     setInterval(() => {
         refreshDashboard();
         refreshDaemonStatus();
         refreshActivity();
+        refreshProcesses();
     }, 15000);
     
     // Stats & screenshots: refresh every 30 seconds (lebih ringan)

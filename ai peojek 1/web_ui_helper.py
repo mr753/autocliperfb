@@ -109,8 +109,42 @@ def get_clip_progress():
     platforms = load_platforms()
     result = []
 
-    for vid, pdata in progress.items():
+    # Gabungkan video_id dari SEMUA sumber: progress, registry, history
+    all_video_ids = set()
+    all_video_ids.update(progress.keys())
+    all_video_ids.update(registry.keys())
+    all_video_ids.update(history.keys())
+
+    # Hitung expected_parts dari file automasi/ jika tidak ada di progress
+    automasi_parts = {}  # vid -> max part number found
+    if os.path.isdir(AUTOMASI_DIR):
+        for f in os.listdir(AUTOMASI_DIR):
+            if f.startswith("fbupload_") and f.endswith(".mp4"):
+                match = re.search(r'fbupload_([A-Za-z0-9_-]{6,12})_(\d+)', f)
+                if match:
+                    vid, part = match.group(1), int(match.group(2))
+                    automasi_parts[vid] = max(automasi_parts.get(vid, 0), part)
+    # Juga cek done folder
+    if os.path.isdir(DONE_DIR):
+        for f in os.listdir(DONE_DIR):
+            if f.startswith("fbupload_") and f.endswith(".mp4"):
+                match = re.search(r'fbupload_([A-Za-z0-9_-]{6,12})_(\d+)', f)
+                if match:
+                    vid, part = match.group(1), int(match.group(2))
+                    automasi_parts[vid] = max(automasi_parts.get(vid, 0), part)
+
+    for vid in all_video_ids:
+        # Hitung expected_parts dari berbagai sumber
+        pdata = progress.get(vid, {})
         expected = pdata.get("last_part", 0)
+        # Fallback: hitung dari automasi_parts (file yang ada di folder)
+        if expected == 0 and vid in automasi_parts:
+            expected = automasi_parts[vid]
+        # Fallback: hitung dari history (jumlah part yang sudah di-upload)
+        if expected == 0:
+            hist_parts = history.get(vid, [])
+            if hist_parts:
+                expected = max(hist_parts)
         uploaded = sorted(history.get(vid, []))
         uploaded_count = len(uploaded)
         is_complete = uploaded_count >= expected and expected > 0
