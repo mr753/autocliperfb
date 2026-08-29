@@ -258,7 +258,8 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
 
         final = CompositeVideoClip(komponen)
         final.write_videofile(out_path, codec="libx264", audio_codec="aac",
-                              fps=30, logger="bar")
+                              fps=30, preset="ultrafast",
+                              threads=8, logger="bar")
     return True
 
 
@@ -713,6 +714,13 @@ def main():
 
     print(f"\n[+] Selesai: {len(rendered)} part siap upload "
           f"(tersimpan di folder automasi/).")
+
+    # 3b. Kirim notifikasi Telegram — render selesai, siap upload
+    try:
+        from notifier import notify_render_complete
+        notify_render_complete(video_id, video_title, channel_name, len(rendered), source_url)
+    except Exception:
+        pass  # Notifikasi optional — jangan ganggu alur utama
 
     # 4. Konfirmasi & upload otomatis ke FB satu per satu
     print("\n" + "=" * 60)

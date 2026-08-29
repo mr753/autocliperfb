@@ -502,11 +502,27 @@ async def main():
 
     # === NOTIFIKASI TELEGRAM ===
     if telegram_configured() and session_info:
+        # Ambil metadata video pertama yang diproses untuk notifikasi
+        video_meta = {}
+        if files_to_upload:
+            first_vid = files_to_upload[0][0]  # video_id dari file pertama
+            meta_path = os.path.join(BASE_DIR, "downloads", f"{first_vid}_meta.json")
+            if os.path.exists(meta_path):
+                try:
+                    with open(meta_path, "r", encoding="utf-8") as f:
+                        video_meta = json.load(f)
+                except Exception:
+                    pass
+
         notify_upload_complete(
             session_info['total_parts'],
             session_info['success_parts'],
             session_info['failed_parts'],
-            duration_min
+            duration_min,
+            video_id=video_meta.get('video_id'),
+            video_title=video_meta.get('title'),
+            channel_name=None,  # channel_name tidak ada di meta cache
+            source_url=None
         )
 
     logging.info("==================================================================")

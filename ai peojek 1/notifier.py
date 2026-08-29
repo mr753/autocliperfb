@@ -86,14 +86,40 @@ def notify(message, silent=False):
         return False
 
 
-def notify_upload_complete(total_parts, success_parts, failed_parts, duration_minutes):
-    """Notifikasi saat upload selesai."""
+def notify_upload_complete(total_parts, success_parts, failed_parts, duration_minutes,
+                           video_id=None, video_title=None, channel_name=None, source_url=None):
+    """
+    Notifikasi saat upload selesai dengan info video lengkap.
+    
+    Args:
+        total_parts: Total jumlah part
+        success_parts: Jumlah part yang berhasil
+        failed_parts: Jumlah part yang gagal
+        duration_minutes: Durasi dalam menit
+        video_id: ID video YouTube (opsional, untuk link)
+        video_title: Judul video (opsional)
+        channel_name: Nama channel YouTube (opsional)
+        source_url: URL sumber (opsional, fallback jika video_id tidak ada)
+    """
+    # Build info video section
+    video_info = ""
+    if video_id or video_title:
+        video_info = "\n\n📹 <b>Video:</b>\n"
+        if video_title:
+            video_info += f"  📌 {video_title}\n"
+        if channel_name:
+            video_info += f"  📺 Channel: {channel_name}\n"
+        if video_id:
+            link = source_url or f"https://youtu.be/{video_id}"
+            video_info += f"  🔗 <a href=\"{link}\">{link}</a>\n"
+
     if failed_parts == 0:
         msg = (
             f"✅ <b>Upload Selesai!</b>\n\n"
             f"📊 {success_parts}/{total_parts} part sukses\n"
             f"⏱️ Durasi: {duration_minutes} menit\n"
             f"🎯 Semua part berhasil di-upload!"
+            f"{video_info}"
         )
     else:
         msg = (
@@ -101,6 +127,7 @@ def notify_upload_complete(total_parts, success_parts, failed_parts, duration_mi
             f"✅ Sukses: {success_parts}/{total_parts}\n"
             f"❌ Gagal: {failed_parts} part\n"
             f"⏱️ Durasi: {duration_minutes} menit"
+            f"{video_info}"
         )
     return notify(msg)
 
@@ -128,6 +155,20 @@ def notify_session_start(session_id):
     """Notifikasi sesi baru dimulai."""
     msg = f"🤖 <b>Sesi #{session_id} Dimulai</b>\nUpload otomatis berjalan..."
     return notify(msg, silent=True)
+
+
+def notify_render_complete(video_id, video_title, channel_name, total_parts, source_url=None):
+    """Notifikasi render selesai (siap upload)."""
+    link = source_url or f"https://youtu.be/{video_id}"
+    msg = (
+        f"🎬 <b>Render Selesai!</b>\n\n"
+        f"📌 {video_title}\n"
+        f"📺 Channel: {channel_name}\n"
+        f"🔢 {total_parts} part siap upload\n"
+        f"🔗 <a href=\"{link}\">{link}</a>\n\n"
+        f"⏳ Upload otomatis akan segera dimulai..."
+    )
+    return notify(msg)
 
 
 def is_configured():

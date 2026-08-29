@@ -167,7 +167,7 @@ def download_youtube(url, output_dir="downloads"):
             log(f"[download] Selesai mengunduh video.")
 
     ydl_opts = {
-        'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+        'format': 'bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]/best[height<=1080]/best',
         'outtmpl': f'{output_dir}/%(id)s.%(ext)s',
         'quiet': True,
         'socket_timeout': 30,
@@ -176,6 +176,11 @@ def download_youtube(url, output_dir="downloads"):
         'geo_bypass': True,
         'nocheckcertificate': True,
         'progress_hooks': [_progress_hook],
+        # OPTIMASI: Download fragment paralel & retry lebih agresif
+        'concurrent_fragment_downloads': 4,  # Download 4 fragment bersamaan
+        'fragment_retries': 5,               # Retry fragment gagal sampai 5x
+        'retries': 10,                       # Retry keseluruhan sampai 10x
+        'http_chunk_size': 10485760,         # Chunk 10MB untuk transfer lebih efisien
         **get_ytdlp_js_options(),
     }
 
