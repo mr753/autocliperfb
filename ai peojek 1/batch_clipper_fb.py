@@ -37,7 +37,7 @@ except ImportError:
 # UnicodeEncodeError saat dijalankan manual dari CLI. Paksa UTF-8 agar aman.
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 
@@ -178,20 +178,58 @@ def build_title_and_description(video_title, part_index, total_parts, source_url
 # ---------------------------------------------------------------------------
 # Rendering satu part
 # ---------------------------------------------------------------------------
+def _test_encoder(codec, preset):
+    """
+    Uji encoder secara nyata dengan test encode 1 frame.
+    Mengembalikan True jika encoder benar-benar bisa berjalan.
+    Ini mencegah false-positive: encoder terdaftar di ffmpeg tapi
+    runtime-nya tidak tersedia (mis. h264_nvenc tanpa CUDA/nvcuda.dll).
+    """
+    try:
+        cmd = [
+            'ffmpeg', '-y',
+            '-f', 'lavfi', '-i', 'color=black:size=64x64:rate=1:duration=1',
+            '-vframes', '1',
+            '-c:v', codec,
+        ]
+        if preset:
+            cmd += ['-preset', preset]
+        cmd += ['-f', 'null', '-']
+        result = subprocess.run(cmd, capture_output=True, timeout=15)
+        return result.returncode == 0
+    except Exception:
+        return False
+
+
 def _detect_hardware_encoding():
-    """Deteksi hardware encoding (NVENC/QuickSync) jika tersedia."""
+    """
+    Deteksi hardware encoding (NVENC/QuickSync) yang BENAR-BENAR bisa berjalan.
+    Tidak cukup cek daftar nama encoder — harus tes encode nyata agar tidak
+    gagal saat runtime (mis. h264_nvenc ada di daftar tapi nvcuda.dll tidak ada).
+    """
     try:
         result = subprocess.run(
             ['ffmpeg', '-encoders'],
             capture_output=True, text=True, timeout=10
         )
         encoders = result.stdout
+
         if 'h264_nvenc' in encoders:
-            return 'h264_nvenc', 'p4'  # NVIDIA NVENC
+            if _test_encoder('h264_nvenc', 'p4'):
+                print("[HW] Menggunakan NVIDIA NVENC (h264_nvenc)")
+                return 'h264_nvenc', 'p4'
+            print("[HW] h264_nvenc terdaftar tapi CUDA tidak tersedia — fallback ke CPU")
+
         if 'h264_qsv' in encoders:
-            return 'h264_qsv', 'veryfast'  # Intel QuickSync
+            if _test_encoder('h264_qsv', 'veryfast'):
+                print("[HW] Menggunakan Intel QuickSync (h264_qsv)")
+                return 'h264_qsv', 'veryfast'
+            print("[HW] h264_qsv terdaftar tapi tidak bisa berjalan — fallback ke CPU")
+
     except Exception:
         pass
+
+    print("[HW] Menggunakan software encoding (libx264 ultrafast)")
     return 'libx264', 'ultrafast'  # Fallback software encoding
 
 
@@ -227,7 +265,7 @@ def _part_file_is_corrupt(path, min_ok_bytes=1_000_000):
 
 
 # Cache untuk text clips (dibuat sekali, dipakai berulang)
-_text_clip_cache = {}
+_text_clip_cache: dict[tuple, object] = {}
 
 
 def get_cached_text_clip(text, font_size, color, stroke_color, stroke_width, size):
@@ -325,22 +363,39 @@ def render_part(video_path, video_title, source_url, part_index, total_parts,
         # Gunakan hardware encoding jika tersedia
         hw_codec, hw_preset = get_hw_encoder()
         
-        final.write_videofile(out_path, codec=hw_codec, audio_codec="aac",
-                              fps=30, preset=hw_preset,
-                              threads=8, logger="bar")
+        # Tentukan temp audio file di folder yang SAMA dengan output agar
+        # tidak tabrakan antar parallel workers dan tidak berserakan di root.
+        out_dir = os.path.dirname(os.path.abspath(out_path))
+        out_base = os.path.splitext(os.path.basename(out_path))[0]
+        temp_audio = os.path.join(out_dir, f"{out_base}_TEMP_audio.mp4")
+        
+        try:
+            final.write_videofile(out_path, codec=hw_codec, audio_codec="aac",
+                                  fps=30, preset=hw_preset,
+                                  threads=8, logger="bar",
+                                  temp_audiofile=temp_audio)
+        finally:
+            # Bersihkan temp audio jika masih tersisa (crash/exception)
+            try:
+                if os.path.exists(temp_audio):
+                    os.remove(temp_audio)
+            except Exception:
+                pass
     return True
 
 
 def _render_part_worker(args):
     """Worker function untuk parallel rendering."""
-    video_path, video_title, source_url, part_index, total_parts,
-    part_duration, out_path, channel_name = args
+    (video_path, video_title, source_url, part_index, total_parts,
+     part_duration, out_path, channel_name) = args
     try:
         ok = render_part(video_path, video_title, source_url, part_index,
                          total_parts, part_duration, out_path, channel_name)
         return (part_index, ok, out_path)
     except Exception as e:
+        import traceback
         print(f"[!] Error rendering part {part_index}: {e}")
+        print(traceback.format_exc())
         return (part_index, False, out_path)
 
 
@@ -785,7 +840,9 @@ def main():
         
         # Render paralel jika ada part yang perlu di-render
         if parts_to_render:
-            num_workers = min(len(parts_to_render), os.cpu_count() or 4)
+            # Batasi max 2 worker paralel — rendering video sangat berat di RAM/GPU.
+            # Lebih dari 2 worker berisiko crash jika RAM terbatas.
+            num_workers = min(len(parts_to_render), min(os.cpu_count() or 4, 2))
             print(f"\n[*] MERENDER {len(parts_to_render)} part secara paralel (workers: {num_workers})")
             t_render_start = time.time()
             

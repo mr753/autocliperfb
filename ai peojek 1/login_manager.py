@@ -75,12 +75,12 @@ async def run_login(choice):
         print("[-] Pilihan tidak valid.")
         return
 
-    user_data_dir = os.path.join(PROFILES_DIR, platform["folder"])
+    user_data_dir = os.path.join(PROFILES_DIR, platform["folder"])  # type: ignore[call-overload]
     if not os.path.exists(user_data_dir):
         os.makedirs(user_data_dir)
 
     print("\n" + "=" * 60)
-    print(f"      MODE LOGIN MANUAL: {platform['name'].upper()}")
+    print(f"      MODE LOGIN MANUAL: {platform['name'].upper()}")  # type: ignore[attr-defined]
     print("=" * 60)
     print(f"[*] Lokasi Profil: {user_data_dir}")
     print("\n[PETUNJUK]:")
@@ -183,13 +183,13 @@ def reset_profile():
     from datetime import datetime
 
     platform = platforms[sel]
-    folder = os.path.join(PROFILES_DIR, platform["folder"])
+    folder = os.path.join(PROFILES_DIR, platform["folder"])  # type: ignore[call-overload]
     if not os.path.exists(folder):
         print("[i] Profil belum pernah dibuat. Tidak ada yang di-reset.")
         return
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup = os.path.join(PROFILES_DIR, platform["folder"] + f"_backup_{stamp}")
+    backup = os.path.join(PROFILES_DIR, platform["folder"] + f"_backup_{stamp}")  # type: ignore[operator]
     os.rename(folder, backup)
     print(f"[OK] Profil lama dipindah ke: {backup}")
     print("[*] Profil bersih akan dibuat otomatis saat Anda login berikutnya.")

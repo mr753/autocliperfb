@@ -27,7 +27,7 @@ import urllib.error
 
 # Baca .env
 ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-_env_cache = None
+_env_cache: dict[str, str] | None = None
 
 
 def _load_env():

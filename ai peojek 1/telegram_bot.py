@@ -31,7 +31,7 @@ import urllib.error
 # Force UTF-8
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 
@@ -81,10 +81,12 @@ def tg_api(method, data=None):
         return None
 
 
-def send_message(text, chat_id=None, parse_mode="HTML"):
+def send_message(text, chat_id=None, parse_mode="HTML", silent=False):
     """Kirim pesan ke Telegram."""
     cid = chat_id or CHAT_ID
     data = {"chat_id": cid, "text": text, "parse_mode": parse_mode}
+    if silent:
+        data["disable_notification"] = True
     return tg_api("sendMessage", data)
 
 

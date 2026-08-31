@@ -136,8 +136,8 @@ class SessionStats:
 
     def get_failure_patterns(self):
         """Analisis pattern kegagalan."""
-        error_counts = {}
-        platform_failures = {}
+        error_counts: dict[str, int] = {}
+        platform_failures: dict[str, int] = {}
 
         for session in self.data["sessions"]:
             for detail in session.get("failed_details", []):

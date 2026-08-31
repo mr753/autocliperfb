@@ -9,11 +9,12 @@ import sys
 import json
 import time
 import threading
+from typing import Any
 
 # Paksa UTF-8
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 
@@ -27,7 +28,7 @@ app.config["SECRET_KEY"] = "ai_clipper_web_dashboard_2026"
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 # Track active log streaming threads
-_log_streams = {}
+_log_streams: dict[str, object] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -233,7 +234,7 @@ def api_stats():
 def api_screenshots():
     """List debug screenshots."""
     debug_dir = os.path.join(helper.BASE_DIR, "debug_meta")
-    files = []
+    files: list[dict[str, Any]] = []
     if os.path.isdir(debug_dir):
         for f in sorted(os.listdir(debug_dir)):
             if f.endswith(".png"):

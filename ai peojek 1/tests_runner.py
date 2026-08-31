@@ -24,6 +24,7 @@ class CoreLogicTests(unittest.TestCase):
         clip_queue.register_project('test1234567', 'reels', 'https://youtu.be/test1234567', 'Judul Video')
         p = clip_queue.get_project('test1234567')
         self.assertIsNotNone(p)
+        assert p is not None  # narrow type for mypy
         self.assertEqual(p['url'], 'https://youtu.be/test1234567')
 
         clip_queue.upsert_short('test_clip.mp4', 'test1234567', 1, 'Part 1', 85, 'https://youtu.be/test1234567')

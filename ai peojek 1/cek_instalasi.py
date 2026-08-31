@@ -17,7 +17,7 @@ import importlib
 # Paksa UTF-8 agar aman dari UnicodeEncodeError di console Windows cp1252
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 

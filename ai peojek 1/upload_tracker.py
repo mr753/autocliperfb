@@ -27,12 +27,13 @@ dipanggil oleh auto_upload_trigger / batch_clipper_fb / upload_pilih_tujuan.
 
 import json
 import os
+from typing import Any
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PLATFORM_FILE = os.path.join(BASE_DIR, "upload_platforms.json")
 
 
-def load_platforms():
+def load_platforms() -> dict[str, dict[str, bool]]:
     """Baca seluruh catatan platform. Mengembalikan dict {vid_part: {platform: bool}}."""
     if os.path.exists(PLATFORM_FILE):
         try:
@@ -45,7 +46,7 @@ def load_platforms():
     return {}
 
 
-def _save(platforms):
+def _save(platforms: dict[str, dict[str, bool]]) -> None:
     """Tulis catatan platform secara atomik (file temp + replace) agar tidak korup."""
     tmp = PLATFORM_FILE + ".tmp"
     try:
@@ -62,16 +63,16 @@ def _save(platforms):
             pass
 
 
-def part_key(video_id, part_number):
+def part_key(video_id: str, part_number: int) -> str:
     return f"{video_id}_{part_number}"
 
 
-def get_done_platforms(video_id, part_number):
+def get_done_platforms(video_id: str, part_number: int) -> set[str]:
     """Platform yang sudah tercatat sukses untuk part ini (set)."""
     return set(load_platforms().get(part_key(video_id, part_number), {}))
 
 
-def mark_platform_done(video_id, part_number, platform):
+def mark_platform_done(video_id: str, part_number: int, platform: str) -> None:
     """Tandai satu platform berhasil meng-upload part ini."""
     if not video_id or not platform:
         return
@@ -84,12 +85,12 @@ def mark_platform_done(video_id, part_number, platform):
     _save(platforms)
 
 
-def mark_platforms_done(video_id, part_number, platform_list):
+def mark_platforms_done(video_id: str, part_number: int, platform_list: list[str]) -> None:
     for p in platform_list:
         mark_platform_done(video_id, part_number, p)
 
 
-def get_pending_targets(video_id, part_number, all_targets):
+def get_pending_targets(video_id: str, part_number: int, all_targets: list[str]) -> list[str]:
     """Daftar platform tujuan yang BELUM berhasil di-upload untuk part ini."""
     if not all_targets:
         return []
@@ -97,17 +98,17 @@ def get_pending_targets(video_id, part_number, all_targets):
     return [t for t in all_targets if t not in done]
 
 
-def is_fully_done(video_id, part_number, all_targets):
+def is_fully_done(video_id: str, part_number: int, all_targets: list[str]) -> bool:
     """True jika SEMUA platform tujuan sudah tercatat sukses untuk part ini."""
     return not get_pending_targets(video_id, part_number, all_targets)
 
 
-def summarize(video_id):
+def summarize(video_id: str) -> dict[str, list[int]]:
     """Ringkasan per video: berapa part yang selesai penuh / sebagian."""
     platforms = load_platforms()
     prefix = f"{video_id}_"
-    parts_done = []
-    parts_partial = []
+    parts_done: list[int] = []
+    parts_partial: list[int] = []
     for key, entry in platforms.items():
         if key.startswith(prefix):
             try:

@@ -18,7 +18,7 @@ import time
 # Console Windows default cp1252 tidak bisa menampilkan emoji
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 

@@ -19,6 +19,7 @@ server/CLI berhenti mendadak. Tidak mengubah alur program lain.
 import json
 import os
 import time
+from typing import Any
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 QUEUE_FILE = os.path.join(BASE_DIR, "clip_queue.json")
@@ -26,10 +27,7 @@ REGISTRY_FILE = os.path.join(BASE_DIR, "clip_registry.json")
 MAX_QUEUE = 300  # batas item antrian agar file tidak membengkak
 
 
-# ---------------------------------------------------------------------------
-# Baca/tulis JSON atomik
-# ---------------------------------------------------------------------------
-def _load_json(path, default):
+def _load_json(path: str, default: dict[str, Any]) -> dict[str, Any]:
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -41,7 +39,7 @@ def _load_json(path, default):
     return default
 
 
-def _save_json(path, data):
+def _save_json(path: str, data: dict[str, Any]) -> None:
     tmp = path + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
@@ -51,10 +49,7 @@ def _save_json(path, data):
         print(f"[clip_queue] Gagal menyimpan {os.path.basename(path)}: {e}")
 
 
-# ---------------------------------------------------------------------------
-# ANTRIAN KLIP SHORTS (rating viral)
-# ---------------------------------------------------------------------------
-def load_queue():
+def load_queue() -> list[dict[str, Any]]:
     """Daftar item antrian: list of dict {name, video_id, part, title,
     score, source_url, created}. Item terbaru di akhir list."""
     data = _load_json(QUEUE_FILE, {"items": []})
@@ -62,15 +57,16 @@ def load_queue():
     return [it for it in items if isinstance(it, dict) and it.get("name")]
 
 
-def save_queue(items):
+def save_queue(items: list[dict[str, Any]]) -> None:
     _save_json(QUEUE_FILE, {"items": items[-MAX_QUEUE:]})
 
 
-def upsert_short(name, video_id, part, title, score, source_url):
+def upsert_short(name: str, video_id: str, part: int, title: str,
+                 score: int, source_url: str) -> dict[str, Any]:
     """Tambahkan/segarkan 1 klip Shorts ke antrian (kunci = nama file).
     Mengembalikan item yang tersimpan."""
     items = load_queue()
-    entry = {
+    entry: dict[str, Any] = {
         "name": name,
         "video_id": video_id,
         "part": int(part) if part else 0,
@@ -89,32 +85,29 @@ def upsert_short(name, video_id, part, title, score, source_url):
     return entry
 
 
-def remove_from_queue(names):
+def remove_from_queue(names: str | list[str]) -> int:
     """Hapus item antrian berdasarkan nama file. names bisa str atau list.
     Mengembalikan jumlah yang dihapus."""
     if isinstance(names, str):
         names = [names]
-    names = set(names or [])
+    names_set = set(names or [])
     items = load_queue()
-    kept = [it for it in items if it.get("name") not in names]
+    kept = [it for it in items if it.get("name") not in names_set]
     removed = len(items) - len(kept)
     if removed:
         save_queue(kept)
     return removed
 
 
-def clear_queue():
+def clear_queue() -> None:
     save_queue([])
 
 
-# ---------------------------------------------------------------------------
-# REGISTRY PROYEK (video_id -> sumber)
-# ---------------------------------------------------------------------------
-def load_registry():
+def load_registry() -> dict[str, Any]:
     return _load_json(REGISTRY_FILE, {"projects": {}})
 
 
-def register_project(video_id, kind, url, title):
+def register_project(video_id: str, kind: str, url: str, title: str) -> None:
     """Simpan/kunci informasi proyek: video_id -> {url, kind, title, created}.
     Dipanggil oleh viral_clipper (shorts) dan batch_clipper_fb (reels)."""
     if not video_id:
@@ -122,7 +115,7 @@ def register_project(video_id, kind, url, title):
     reg = load_registry()
     projects = reg.setdefault("projects", {})
     existing = projects.get(video_id, {})
-    entry = {
+    entry: dict[str, Any] = {
         "url": url or existing.get("url", ""),
         "kind": kind or existing.get("kind", ""),
         "title": (title or "").strip() or existing.get("title", ""),
@@ -132,6 +125,6 @@ def register_project(video_id, kind, url, title):
     _save_json(REGISTRY_FILE, reg)
 
 
-def get_project(video_id):
+def get_project(video_id: str) -> dict[str, Any] | None:
     reg = load_registry()
     return reg.get("projects", {}).get(video_id) or None

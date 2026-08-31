@@ -13,13 +13,14 @@ import sys
 import subprocess
 import threading
 import time
+from typing import Any
 import math
 import shutil
 
 # Paksa UTF-8
 for _s in (sys.stdout, sys.stderr):
     try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
+        _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     except Exception:
         pass
 
@@ -116,7 +117,7 @@ def get_clip_progress():
     all_video_ids.update(history.keys())
 
     # Hitung expected_parts dari file automasi/ jika tidak ada di progress
-    automasi_parts = {}  # vid -> max part number found
+    automasi_parts: dict[str, int] = {}  # vid -> max part number found
     if os.path.isdir(AUTOMASI_DIR):
         for f in os.listdir(AUTOMASI_DIR):
             if f.startswith("fbupload_") and f.endswith(".mp4"):
@@ -205,7 +206,7 @@ def get_clip_progress():
 
 def get_automasi_files():
     """List files in automasi/ folder with metadata."""
-    files = []
+    files: list[dict[str, Any]] = []
     if not os.path.isdir(AUTOMASI_DIR):
         return files
     history = load_history()
@@ -244,7 +245,7 @@ def get_automasi_files():
 
 def get_done_files():
     """List files in automasi/done/ folder."""
-    files = []
+    files: list[dict[str, Any]] = []
     if not os.path.isdir(DONE_DIR):
         return files
     for f in sorted(os.listdir(DONE_DIR)):
@@ -261,7 +262,7 @@ def get_done_files():
 
 def get_download_files():
     """List files in downloads/ folder."""
-    files = []
+    files: list[dict[str, Any]] = []
     if not os.path.isdir(DOWNLOADS_DIR):
         return files
     for f in sorted(os.listdir(DOWNLOADS_DIR)):
@@ -381,8 +382,8 @@ def get_env_status():
 # ---------------------------------------------------------------------------
 
 # Global registry of running processes
-_running_processes = {}
-_process_logs = {}  # pid -> list of log lines
+_running_processes: dict[int, Any] = {}
+_process_logs: dict[int, list[str]] = {}  # pid -> list of log lines
 
 
 def _reader_thread(proc, pid, log_callback=None):

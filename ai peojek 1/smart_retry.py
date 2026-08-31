@@ -13,18 +13,19 @@ Cara pakai:
 
 import time
 from datetime import datetime
+from typing import Any
 
 
 class SmartRetry:
     # Base delays per attempt (detik)
-    BASE_DELAYS = {
+    BASE_DELAYS: dict[int, int] = {
         1: 20,    # Percobaan pertama: 20 detik
         2: 60,    # Percobaan kedua: 1 menit
         3: 180,   # Percobaan ketiga: 3 menit
     }
 
     # Error types yang butuh jeda sangat lama
-    SEVERE_ERRORS = {
+    SEVERE_ERRORS: dict[str, int] = {
         "try again later": 600,       # 10 menit
         "rate limit": 900,            # 15 menit
         "too many requests": 900,     # 15 menit
@@ -33,15 +34,16 @@ class SmartRetry:
         "spam": 3600,                 # 1 jam
     }
 
-    PLATFORM_MULTIPLIER = {
+    PLATFORM_MULTIPLIER: dict[str, float] = {
         "facebook": 1.0,
     }
 
     # Peak hours (WIB) — jam sibuk upload = jeda lebih lama
-    PEAK_HOURS = list(range(18, 23))  # 18:00 - 22:59 WIB
-    PEAK_MULTIPLIER = 1.5
+    PEAK_HOURS: list[int] = list(range(18, 23))  # 18:00 - 22:59 WIB
+    PEAK_MULTIPLIER: float = 1.5
 
-    def get_delay(self, attempt=1, error_msg=None, platform="facebook"):
+    def get_delay(self, attempt: int = 1, error_msg: str | None = None,
+                  platform: str = "facebook") -> int:
         """
         Hitung jeda retry cerdas.
 
@@ -50,7 +52,7 @@ class SmartRetry:
         platform: "facebook"
         """
         # 1. Base delay
-        delay = self.BASE_DELAYS.get(attempt, 300)
+        delay: int = self.BASE_DELAYS.get(attempt, 300)
 
         # 2. Cek error severity
         if error_msg:
@@ -61,7 +63,7 @@ class SmartRetry:
                     break
 
         # 3. Platform multiplier
-        multiplier = self.PLATFORM_MULTIPLIER.get(platform, 1.0)
+        multiplier: float = self.PLATFORM_MULTIPLIER.get(platform, 1.0)
         delay = int(delay * multiplier)
 
         # 4. Peak hours multiplier
@@ -74,7 +76,7 @@ class SmartRetry:
 
         return delay
 
-    def is_rate_limit_error(self, error_msg):
+    def is_rate_limit_error(self, error_msg: str | None) -> bool:
         """Cek apakah error adalah rate limit."""
         if not error_msg:
             return False
@@ -85,7 +87,7 @@ class SmartRetry:
         ]
         return any(k in msg_lower for k in rate_limit_keywords)
 
-    def get_delay_text(self, delay_seconds):
+    def get_delay_text(self, delay_seconds: int) -> str:
         """Konversi delay ke teks yang mudah dibaca."""
         if delay_seconds < 60:
             return f"{delay_seconds} detik"
@@ -94,7 +96,8 @@ class SmartRetry:
         else:
             return f"{delay_seconds // 3600} jam {(delay_seconds % 3600) // 60} menit"
 
-    def get_recommendation(self, error_msg, platform, attempt):
+    def get_recommendation(self, error_msg: str | None, platform: str,
+                           attempt: int) -> str | None:
         """Rekomendasi untuk user berdasarkan kondisi."""
         if self.is_rate_limit_error(error_msg):
             return (
@@ -106,10 +109,10 @@ class SmartRetry:
 
 
 # Singleton instance
-_smart_retry = None
+_smart_retry: SmartRetry | None = None
 
 
-def get_smart_retry():
+def get_smart_retry() -> SmartRetry:
     global _smart_retry
     if _smart_retry is None:
         _smart_retry = SmartRetry()

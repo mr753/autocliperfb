@@ -218,7 +218,7 @@ def create_text_clip_fallback(text, font_size=50, color='white', stroke_color='b
         try:
             font = ImageFont.truetype(font_path, font_size)
         except Exception:
-            font = ImageFont.load_default()
+            font = ImageFont.load_default()  # type: ignore[assignment]
 
         # Tentukan lebar maksimal
         max_w = size[0] if size and size[0] else 1000
@@ -226,7 +226,7 @@ def create_text_clip_fallback(text, font_size=50, color='white', stroke_color='b
         # Sederhanakan wrapping teks (Pillow tidak punya auto-wrap yang canggih)
         words = text.split(' ')
         lines = []
-        current_line = []
+        current_line: list[str] = []
 
         for word in words:
             test_line = ' '.join(current_line + [word])

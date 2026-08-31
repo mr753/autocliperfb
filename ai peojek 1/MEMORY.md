@@ -151,3 +151,109 @@ Program difokuskan HANYA ke Facebook (Instagram dihapus). Perbaikan splitting lo
 
 ---
 **Status Sesi (29 Ags 2026): Program fokus Facebook-only. Splitting diperbaiki. Chrome auto-open diperkuat. Hashtag diperbanyak untuk reach lebih luas.**
+
+---
+
+## 3l. Integrasi ECC (Entity Control Center) — 30 Agu 2026
+
+### Ringkasan:
+ECC (Entity Control Center) diintegrasikan ke dalam Freebuff sebagai acuan permanen. Setiap kali Freebuff aktif, prinsip ECC akan otomatis dimuat.
+
+### File yang Dibuat/Diubah:
+- **`.agents/skills/ecc-standards/skill.md`** (Baru): Skill ECC lengkap dengan 7 prinsip utama:
+  1. **Plan** - Perencanaan sebelum coding
+  2. **Test** - Pengujian sebelum dan sesudah perubahan
+  3. **Implement** - Implementasi minimal & efektif
+  4. **Review** - Peninjauan ulang kode
+  5. **Verify** - Verifikasi dengan test & typecheck
+  6. **Remember** - Mencatat perubahan di MEMORY.md
+  7. **Improve** - Peningkatan terus-menerus
+
+- **`GEMINI.md`**: Ditambahkan referensi ke ECC skill baru
+- **`SKILL.md`**: Ditambahkan referensi ke ECC skill baru
+
+### Prinsip ECC yang Diterapkan:
+- **Conventional Commits**: feat:, fix:, refactor:, docs:, chore:
+- **Minimal Changes**: Edit file existing, perubahan paling sedikit
+- **Research First**: Cek library & dokumentasi sebelum coding
+- **Fallback Logic**: Selalu sediakan backup plan
+- **Security Awareness**: Jangan hardcode secrets, validasi input
+- **Documentation**: Update MEMORY.md setiap akhir sesi
+
+### Cara Kerja:
+1. Freebuff aktif → otomatis load `.agents/skills/ecc-standards/skill.md`
+2. Setiap interaksi coding mengikuti siklus Plan→Test→Implement→Review→Verify→Remember→Improve
+3. Standar ini berlaku permanen untuk semua sesi coding
+
+---
+
+**Status Sesi (30 Ags 2026): ECC terintegrasi. Freebuff otomatis mengikuti prinsip ECC setiap kali aktif.**
+
+---
+
+## 3m. Auto Mode: Hapus Semua Prompt y/n — 30 Agu 2026
+
+### Ringkasan:
+`Aiclipper.bat` dimodifikasi agar berjalan **100% otomatis** tanpa ada prompt y/n atau konfirmasi apa pun.
+
+### Perubahan:
+- **`Aiclipper.bat`**:
+  - Set environment variable `KLIP_AUTO_UPLOAD=y` sebelum menjalankan Python
+  - Hapus prompt `"Ingin upload klip ke Facebook secara otomatis? (y/n): "`
+  - Upload langsung berjalan otomatis setelah clipping selesai
+  - Tambahkan info `[AUTO MODE]` di console
+
+### Cara Kerja:
+1. User jalankan `Aiclipper.bat`
+2. Input link YouTube
+3. Program langsung clip + upload **TANPA PROMPT y/n**
+4. Semua proses berjalan otomatis sampai selesai 100%
+
+### Catatan:
+- Environment variable `KLIP_AUTO_UPLOAD=y` dikenali oleh `batch_clipper_fb.py` di fungsi `resolve_upload_confirm()`
+- Jika ingin kembali ke mode manual, hapus baris `set KLIP_AUTO_UPLOAD=y` dari `Aiclipper.bat`
+
+---
+
+**Status Sesi (30 Ags 2026): Aiclipper.bat berjalan 100% otomatis tanpa prompt y/n.**
+
+---
+
+## 3n. Integrasi mypy Type Checker (ECC Principle 5: Verify) — 1 Sep 2026
+
+### Ringkasan:
+`mypy` diintegrasikan ke proyek untuk type checking Python sesuai ECC Principle 5 (Verify). Semua 13 file utama lolos typecheck tanpa error.
+
+### File yang Dibuat/Diubah:
+- **`mypy.ini` (Baru)**: Konfigurasi mypy dengan pengaturan:
+  - `python_version = 3.12`
+  - `check_untyped_defs = True`
+  - `ignore_missing_imports = True` (untuk library tanpa type stubs)
+  - `warn_redundant_casts = True`, `warn_unused_ignores = True`
+  - Ignore sections untuk: moviepy, yt_dlp, playwright, whisper, openai, litellm, flask, numpy, PIL, keep_awake
+- **`requirements.txt`**: Tambah `mypy` sebagai dependency
+- **`telegram_bot.py`**: Fix bug — `send_message()` sekarang menerima parameter `silent` (sebelumnya crash saat dipanggil dengan `silent=True`)
+- **`session_stats.py`**: Tambah type annotations untuk `error_counts` dan `platform_failures`
+- **`notifier.py`**: Tambah type annotation untuk `_env_cache`
+- **`batch_clipper_fb.py`**: Tambah type annotation untuk `_text_clip_cache`
+- **`yt_utils.py`**: Tambah type annotations untuk `current_line`
+- **`auto_cleanup.py`, `telegram_bot.py`, `social_uploader.py`, `auto_upload_trigger.py`, `session_checker.py`, `batch_clipper_fb.py`**: Tambah `# type: ignore[union-attr]` untuk pattern `reconfigure()` yang aman di runtime
+- **`login_manager.py`**: Tambah `# type: ignore` untuk dict type inference issues
+
+### Bug Fix:
+- **`telegram_bot.py`**: `send_message(text, silent=True)` — sebelumnya crash karena `silent` bukan parameter yang dikenal. Sekarang parameter `silent` diteruskan sebagai `disable_notification` ke Telegram API.
+
+### Hasil Typecheck:
+```
+$ python -m mypy *.py
+Success: no issues found in 13 source files
+```
+
+### Verifikasi:
+- ✅ mypy: 0 errors (13 files checked)
+- ✅ Unit tests: 6/6 PASS (1.2s)
+- ✅ Tidak ada regression
+
+---
+
+**Status Sesi (1 Sep 2026): mypy terintegrasi. 13 file utama lolos typecheck. Bug telegram_bot.py diperbaiki.**
