@@ -12,7 +12,6 @@ Cara pakai:  klik UPLOAD_PILIH_TUJUAN.bat   (atau)   python upload_pilih_tujuan.
 
 import asyncio
 import os
-import sys
 
 from auto_upload_trigger import kill_browser_processes, extract_video_info, load_history
 from social_uploader import main_uploader_detailed

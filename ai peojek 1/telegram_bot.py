@@ -26,7 +26,6 @@ import os
 import sys
 import json
 import urllib.request
-import urllib.error
 
 # Force UTF-8
 for _s in (sys.stdout, sys.stderr):
@@ -91,20 +90,42 @@ def send_message(text, chat_id=None, parse_mode="HTML", silent=False):
 
 
 # =====================================================================
-# NOTIFICATION FUNCTIONS — dipanggil oleh auto_upload_trigger.py atau program lain
+# MONITORING FUNCTIONS — Fungsi baru untuk monitoring jarak jauh
 # =====================================================================
-def _load_video_metadata(video_id):
-    """Muat metadata video dari cache file (_meta.json)."""
-    meta_path = os.path.join(BASE_DIR, "downloads", f"{video_id}_meta.json")
-    if os.path.exists(meta_path):
+def get_program_status():
+    """Ambil status singkat program dari file status json."""
+    status_path = os.path.join(BASE_DIR, "session_status.json")
+    if os.path.exists(status_path):
         try:
-            with open(meta_path, "r", encoding="utf-8") as f:
+            with open(status_path, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             pass
-    return {}
+    return {"status": "Unknown", "current_task": "None"}
 
+def get_latest_logs(lines=10):
+    """Ambil N baris terakhir dari automation_run.log."""
+    log_path = os.path.join(BASE_DIR, "automation_run.log")
+    if os.path.exists(log_path):
+        try:
+            with open(log_path, "r", encoding="utf-8") as f:
+                # Baca seluruh file dan ambil tail-nya
+                content = f.readlines()
+                return "".join(content[-lines:]) if content else "Log kosong."
+        except Exception as e:
+            return f"Gagal membaca log: {e}"
+    return "File log tidak ditemukan."
 
+def notify_progress(current_part, total_parts, video_title=""):
+    """Kirim update progress upload."""
+    msg = (
+        f"⏳ <b>Progress Upload</b>\n\n"
+        f"📌 {video_title}\n"
+        f"📦 Part {current_part} dari {total_parts}\n"
+        f"📈 {int((current_part/total_parts)*100)}% selesai"
+    )
+    return send_message(msg, silent=True)
+# =====================================================================
 def _format_video_link(video_id):
     """Format link YouTube dari video_id."""
     return f"https://youtu.be/{video_id}"
@@ -190,6 +211,25 @@ def notify_render_complete(video_id, video_title, channel_name, total_parts, sou
         f"⏳ Upload otomatis akan segera dimulai..."
     )
     return send_message(msg)
+
+def backup_history_to_tg():
+    """Kirim file upload_history.json ke Telegram sebagai backup."""
+    history_path = os.path.join(BASE_DIR, "upload_history.json")
+    if os.path.exists(history_path):
+        try:
+            with open(history_path, "rb") as f:
+                # Gunakan API sendDocument
+                url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument"
+                # Payload untuk file upload harus Multipart, urllib.request.Request 
+                # kurang cocok untuk file upload kompleks. 
+                # Namun, kita bisa mengirim isinya sebagai teks jika file kecil.
+                f.seek(0)
+                content = f.read().decode("utf-8")
+                return send_message(f"📦 <b>Backup Riwayat Upload:</b>\n\n<code>{content[:4000]}</code>")
+        except Exception as e:
+            print(f"Gagal backup history: {e}")
+    return None
+
 
 
 def is_configured():

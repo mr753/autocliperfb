@@ -5,8 +5,9 @@ import sys
 import os
 import logging
 from datetime import datetime
-import re
 import time
+import random
+from resilient_ai import chat_with_fallback
 
 # Aktifkan anti-sleep agar upload tidak terganggu saat laptop terkunci
 try:
@@ -52,6 +53,28 @@ CAPTION_KEYWORDS = ("caption", "tulis", "teks", "deskripsi", "description", "wri
 def _meta_ts():
     return datetime.now().strftime("%Y%m%d_%H%M%S")
 
+
+def _get_ai_enhanced_caption(title, description):
+    """Gunakan AI untuk membuat caption yang lebih menarik (judul + hashtag viral)."""
+    try:
+        prompt = (
+            f"Buatkan caption Instagram/Facebook Reels yang viral dan menarik berdasarkan:\n"
+            f"Judul: {title}\n"
+            f"Deskripsi: {description}\n\n"
+            f"Ketentuan:\n"
+            f"1. Gunakan gaya bahasa yang mengundang rasa penasaran (hook).\n"
+            f"2. Tambahkan 3-5 hashtag relevan yang sedang tren.\n"
+            f"3. Gunakan emoji yang sesuai.\n"
+            f"4. Jangan gunakan kata-kata terlalu kaku.\n"
+            f"5. Berikan hasil akhir caption saja tanpa komentar tambahan."
+        )
+        enhanced = chat_with_fallback(prompt)
+        if enhanced:
+            logger.info("Meta: Caption ditingkatkan menggunakan AI.")
+            return enhanced
+    except Exception as e:
+        logger.warning(f"Meta: Gagal meningkatkan caption via AI ({e}), menggunakan original.")
+    return f"{title}\n\n{description}"
 
 async def _page_dump(page, tag):
     """Simpan screenshot + teks halaman untuk diagnosa (folder debug_meta/)."""
@@ -685,8 +708,15 @@ async def upload_meta_reels(page, video_path, caption, platform="facebook"):
         await _page_dump(page, "meta_processing_timeout")
         return False
 
-    # 6. Isi caption
-    await _fill_caption(page, caption)
+    # 6. Isi caption (Ditingkatkan dengan AI)
+    # Pisahkan title dan description jika dikirim sebagai satu string gabungan
+    parts = caption.split('\n\n', 1)
+    title_part = parts[0]
+    desc_part = parts[1] if len(parts) > 1 else ""
+    
+    enhanced_caption = await asyncio.to_thread(_get_ai_enhanced_caption, title_part, desc_part)
+    await _fill_caption(page, enhanced_caption)
+
 
     # 7. Atur tujuan akun (FB saja / IG saja / keduanya)
     await _set_meta_destinations(page, platform)
@@ -749,7 +779,15 @@ async def main_uploader_detailed(video_path, title, description,
                 logger.info(f"--- MEMULAI UPLOAD META ({', '.join(meta_targets)}) ---")
                 context = None
                 try:
+                    # Randomized Delay untuk Anti-Spam
+                    # Memberikan jeda acak antara 30 hingga 120 detik sebelum membuka browser
+                    # untuk menghindari pola perilaku bot yang terlalu kaku.
+                    delay = random.randint(30, 120)
+                    logger.info(f"Anti-Spam: Menunggu {delay} detik sebelum memulai upload...")
+                    await asyncio.sleep(delay)
+
                     context, page, browser_label = await launch_profile_browser(p, profile_meta)
+
                     logger.info(f"Browser yang dipakai: {browser_label}")
                     meta_platform = "facebook"
                     res = await upload_meta_reels(

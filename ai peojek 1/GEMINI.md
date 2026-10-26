@@ -2,6 +2,8 @@
 
 Ini adalah panduan utama untuk proyek Kliper. Setiap perubahan kode atau interaksi harus mematuhi standar berikut.
 
+**📌 ECC Skill**: Prinsip ECC lengkap ada di `.agents/skills/ecc-standards/skill.md` — otomatis dimuat oleh Freebuff setiap kali aktif.
+
 ## 🛠 Tech Stack & Environment
 - **Bahasa**: Python 3.12 (Virtual Env: `.venv`)
 - **Library Utama**: `MoviePy` (Video Editing), `Playwright` (Async Automation), `Whisper` (Transkripsi), `yt-dlp` (Downloader).

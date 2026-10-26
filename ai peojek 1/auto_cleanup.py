@@ -18,7 +18,6 @@ import sys
 import time
 import shutil
 import logging
-from datetime import datetime, timedelta
 
 for _s in (sys.stdout, sys.stderr):
     try:

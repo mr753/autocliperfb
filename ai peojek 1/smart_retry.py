@@ -11,9 +11,7 @@ Cara pakai:
   delay = retry.get_delay(attempt=1, error_msg="try again later", platform="facebook")
 """
 
-import time
 from datetime import datetime
-from typing import Any
 
 
 class SmartRetry:

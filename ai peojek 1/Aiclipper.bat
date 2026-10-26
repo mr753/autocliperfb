@@ -45,6 +45,11 @@ echo.
 set /p YT_LINK="Masukkan Link YouTube Anda: "
 echo.
 
+:: ===== AUTO MODE: Set KLIP_AUTO_UPLOAD=y agar tidak ada prompt y/n =====
+set KLIP_AUTO_UPLOAD=y
+echo [AUTO MODE] Upload otomatis diaktifkan - tidak ada prompt y/n
+echo.
+
 echo [+] Sistem Auto-Split Aktif (Tanpa Latensi AI)
 echo [+] Menjalankan Program Clipper (batch_clipper_fb.py)...
 echo ===================================================
@@ -67,24 +72,17 @@ if %CLIP_EXIT% neq 0 (
     goto :cleanup
 )
 
+:: ===== UPLOAD OTOMATIS (Tanpa Prompt) =====
 echo [PENGINGAT]: Pastikan kamu sudah memperbarui sesi login 
 echo             menggunakan BUKA_LOGIN_SOSMED.bat jika cookies kedaluwarsa.
 echo.
-set /p CHOICE="Ingin upload klip ke Facebook secara otomatis? (y/n): "
-
-if /i "%CHOICE%"=="y" (
-    echo.
-    echo [+] Memulai Proses Upload ke Facebook...
-    echo [+] Pastikan tidak menutup browser yang akan terbuka secara otomatis.
-    echo.
-    call ".venv\Scripts\python.exe" auto_upload_trigger.py
-    set UPLOAD_EXIT=%ERRORLEVEL%
-    if %UPLOAD_EXIT% neq 0 (
-        echo [!] Upload mengalami error - silakan cek log.
-    )
-) else (
-    echo.
-    echo [+] Upload dibatalkan. File klip tersimpan di folder: automasi
+echo [+] Memulai Proses Upload ke Facebook (OTOMATIS)...
+echo [+] Pastikan tidak menutup browser yang akan terbuka secara otomatis.
+echo.
+call ".venv\Scripts\python.exe" auto_upload_trigger.py
+set UPLOAD_EXIT=%ERRORLEVEL%
+if %UPLOAD_EXIT% neq 0 (
+    echo [!] Upload mengalami error - silakan cek log.
 )
 
 :cleanup

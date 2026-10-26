@@ -18,13 +18,28 @@ SOLUSI:
 """
 import asyncio
 import os
+import time
 import socket
 import subprocess
 
 
 # ---------------------------------------------------------------------------
-# DNS helpers
+# DNS helpers & Profile Cleanup
 # ---------------------------------------------------------------------------
+def _kill_profile_chrome(user_data_dir):
+    """Membunuh proses Chrome zombie yang mengunci user_data_dir tertentu."""
+    try:
+        norm_dir = os.path.basename(user_data_dir)
+        ps_script = (
+            f"Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
+            f"Where-Object {{ $_.CommandLine -like '*{norm_dir}*' }} | "
+            f"ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                       capture_output=True, timeout=15)
+        time.sleep(1)
+    except Exception:
+        pass
 _CHROME_POLICY_KEY = r"HKCU\Software\Policies\Google\Chrome"
 _DOH_TEMPLATES = "https://dns.google/dns-query https://cloudflare-dns.com/dns-query"
 # True jika program ini sendiri yang mengaktifkan kebijakan (agar tidak menghapus
@@ -196,31 +211,42 @@ async def launch_profile_browser(playwright, user_data_dir, timeout=90000):
         print("[!] Gagal mengaktifkan Secure DNS otomatis — jika halaman login blank,")
         print("    aktifkan manual di chrome://settings/security (Use secure DNS).")
 
+    # Bersihkan proses Chrome zombie yang mungkin mengunci profil ini sebelum launch
+    _kill_profile_chrome(user_data_dir)
+
     browser_label = None
     context = None
 
-    # 1) Coba Google Chrome asli (solusi utama masalah halaman login blank)
-    try:
-        context = await playwright.chromium.launch_persistent_context(
-            channel="chrome", **common_opts
-        )
-        browser_label = "Google Chrome (asli)"
-        print("[+] Browser terbuka: Google Chrome (asli)")
-    except Exception as e1:
-        print(f"[!] Chrome asli gagal ({e1}), mencoba Chromium bawaan Playwright...")
-        # 2) Fallback: Chromium bawaan Playwright
+    # Coba launch dengan retry (2 percobaan untuk mengatasi lock transien)
+    max_retries = 2
+    for attempt in range(1, max_retries + 1):
         try:
-            # Jika channel=chrome gagal, coba tanpa channel (pakai Chromium bawaan)
-            opts_fallback = dict(common_opts)
-            context = await playwright.chromium.launch_persistent_context(**opts_fallback)
-            browser_label = "Chromium bawaan Playwright"
-            print("[+] Browser terbuka: Chromium bawaan Playwright")
-        except Exception as e2:
-            print(f"[-] Chromium juga gagal: {e2}")
-            raise RuntimeError(
-                "Gagal membuka browser (baik Google Chrome maupun Chromium).\n"
-                f"Pastikan Google Chrome terinstal. Error: {e2}"
-            ) from e2
+            # 1) Coba Google Chrome asli
+            context = await playwright.chromium.launch_persistent_context(
+                channel="chrome", **common_opts
+            )
+            browser_label = "Google Chrome (asli)"
+            print("[+] Browser terbuka: Google Chrome (asli)")
+            break
+        except Exception as e1:
+            print(f"[!] Chrome asli gagal (percobaan {attempt}/{max_retries}): {e1}")
+            if attempt == max_retries:
+                # 2) Fallback terakhir: Chromium bawaan Playwright
+                try:
+                    opts_fallback = dict(common_opts)
+                    context = await playwright.chromium.launch_persistent_context(**opts_fallback)
+                    browser_label = "Chromium bawaan Playwright"
+                    print("[+] Browser terbuka: Chromium bawaan Playwright")
+                    break
+                except Exception as e2:
+                    print(f"[-] Chromium juga gagal: {e2}")
+                    raise RuntimeError(
+                        "Gagal membuka browser (baik Google Chrome maupun Chromium).\n"
+                        f"Pastikan Google Chrome terinstal. Error: {e2}"
+                    ) from e2
+            else:
+                print("[!] Menunggu 2 detik sebelum mencoba ulang...")
+                time.sleep(2)
 
     # Sembunyikan tanda automasi di setiap halaman yang dibuka.
     # Jika gagal, tutup context agar tidak ada proses browser yang bocor.

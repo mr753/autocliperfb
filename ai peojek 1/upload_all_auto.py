@@ -13,7 +13,6 @@ import asyncio
 import os
 import sys
 import json
-import time
 
 # Console Windows default cp1252 tidak bisa menampilkan emoji
 for _s in (sys.stdout, sys.stderr):

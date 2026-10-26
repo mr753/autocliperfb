@@ -42,7 +42,7 @@ class CoreLogicTests(unittest.TestCase):
         self.assertFalse(upload_tracker.is_fully_done('vidTest9999', 1, ['facebook']))
 
     def test_title_and_filename_cleaners(self):
-        from batch_clipper_fb import short_title, clean_for_filename, build_title_and_description, _part_file_is_corrupt
+        from batch_clipper_fb import short_title, clean_for_filename, build_title_and_description
         self.assertEqual(short_title('Short title', 60), 'Short title')
         self.assertEqual(clean_for_filename('Video / Title * With : Illegal?'), 'Video_Title_With_Illegal')
         t, d = build_title_and_description('Judul Lengkap', 2, 5, 'https://youtu.be/xyz', 'Nama Channel')

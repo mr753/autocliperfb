@@ -37,3 +37,4 @@ Skill ini memberikan pengetahuan mendalam tentang cara memelihara dan mengembang
 ## 📈 Git & Documentation
 - Update `MEMORY.md` setiap akhir sesi dengan ringkasan perubahan.
 - Gunakan pesan commit yang deskriptif sesuai standar ECC.
+- **ECC Standards**: Lihat `.agents/skills/ecc-standards/skill.md` untuk prinsip lengkap.

@@ -1,0 +1,1 @@
+version: \"3\"`nservices:`n  clipper:`n    build: .`n    volumes:`n      - ./automasi:/app/automasi`n      - ./browser_profiles:/app/browser_profiles

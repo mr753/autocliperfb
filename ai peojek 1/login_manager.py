@@ -13,7 +13,7 @@ from browser_launcher import (
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROFILES_DIR = os.path.join(BASE_DIR, "browser_profiles")
 
-# Program ini KHUSUS login Facebook.
+# Program ini mendukung login Facebook & Multi-Account (via folder profil).
 platforms = {
     "1": {
         "name": "Facebook Business Suite",
@@ -26,6 +26,10 @@ platforms = {
         ],
     },
 }
+
+# Struktur untuk Multi-Account: User bisa menambahkan folder profil baru di sini.
+# Contoh: "2": {"name": "FB Account 2", "folder": "FBautomation_2", ...}
+
 
 
 def kill_browser_processes():

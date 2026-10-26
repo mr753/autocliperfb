@@ -20,10 +20,8 @@ Cara pakai:
 """
 
 import os
-import sys
 import json
 import urllib.request
-import urllib.error
 
 # Baca .env
 ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")

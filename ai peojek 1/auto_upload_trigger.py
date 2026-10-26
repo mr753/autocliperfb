@@ -8,7 +8,7 @@ import shutil
 import time
 import upload_tracker
 from social_uploader import main_uploader_detailed
-from session_checker import check_all_sessions, get_session_status
+from session_checker import check_all_sessions
 from session_stats import SessionStats
 from smart_retry import get_smart_retry
 from notifier import notify_upload_complete, notify_error, notify_daemon_crash, notify_session_start, is_configured as telegram_configured

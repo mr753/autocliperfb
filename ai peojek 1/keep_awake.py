@@ -26,7 +26,6 @@ Catatan:
 
 import sys
 import ctypes
-import ctypes.wintypes
 import threading
 import time
 import atexit
